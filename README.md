@@ -32,27 +32,9 @@
 
 ## 🚀 使用方法 (Usage Guide)
 
-### 1. 直接下載雙擊執行 (免安裝環境)
-
 1. 下載本專案中的 `dist\ROS2_DDS_Viewer\` 資料夾。
 2. 雙擊裡面的 **`ROS2_DDS_Viewer.exe`** 即可直接運行軟體！
 3. （可選）同級目錄下的 `dds_config.xml` 為通用配置文件，如遇特殊多網卡環境可以記事本打開編輯 IP。
-
----
-
-### 2. 開發者原始碼執行 (Source Code Development)
-
-若您欲二次開發或直接執行 Python 原始碼：
-
-1. **安裝依賴套件**：
-   ```bash
-   pip install PyQt6 cyclonedds numpy
-   ```
-2. **啟動軟體**：
-   雙擊執行 `start_viewer.bat` 或在 Terminal 執行：
-   ```bash
-   python main_gui.py
-   ```
 
 ---
 
