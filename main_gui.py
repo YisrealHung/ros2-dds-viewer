@@ -670,8 +670,8 @@ class MainWindow(QMainWindow):
         self.viewport.user_initial_pose_set = is_completed
 
         if not is_completed:
-            # Disable (grey out) all non-initial-pose buttons
-            grey_style = "background-color: #2b2e38; color: #5c6270; border: 1px solid #1f2229; font-weight: bold;"
+            # Disable (grey out) all non-initial-pose buttons with pastel muted tone
+            grey_style = "background-color: #2e333e; color: #666d7d; border: 1px solid #232730; font-weight: bold; border-radius: 5px;"
             self.btn_mode_goal_pose.setEnabled(False)
             self.btn_mode_goal_pose.setStyleSheet(grey_style)
 
@@ -696,47 +696,47 @@ class MainWindow(QMainWindow):
             self.chk_local_costmap.setEnabled(False)
             self.chk_nav_path.setEnabled(False)
 
-            # Ensure only 2D Pose Estimate is enabled
+            # Ensure 2D Pose Estimate is enabled with Pastel Teal (#9BCEC1)
             self.btn_mode_init_pose.setEnabled(True)
-            self.btn_mode_init_pose.setStyleSheet("background-color: #28a745; font-weight: bold;")
+            self.btn_mode_init_pose.setStyleSheet("background-color: #9BCEC1; color: #1a2926; font-weight: bold; border-radius: 5px; padding: 6px;")
 
             self.lbl_nav_status.setText("🔒 [LOCKED] 請點擊 2D Pose Estimate 完成機器人初始定位")
             self.lbl_nav_status.setStyleSheet("""
-                font-size: 12px; font-weight: bold; padding: 6px; border-radius: 4px;
-                background-color: #382c15; color: #ffc107; border: 1px solid #ff9500;
+                font-size: 12px; font-weight: bold; padding: 6px; border-radius: 5px;
+                background-color: #3d322a; color: #FFEBD3; border: 1px solid #FFB6A6;
             """)
         else:
-            # Unlock all buttons and restore vibrant original styles
+            # Unlock all buttons and apply elegant Pastel Palette (#9BCEC1, #FFEBD3, #67A2C5, #FFB6A6)
             self.btn_mode_init_pose.setEnabled(True)
-            self.btn_mode_init_pose.setStyleSheet("background-color: #28a745; font-weight: bold;")
+            self.btn_mode_init_pose.setStyleSheet("background-color: #9BCEC1; color: #1a2926; font-weight: bold; border-radius: 5px; padding: 6px;")
 
             self.btn_mode_goal_pose.setEnabled(True)
-            self.btn_mode_goal_pose.setStyleSheet("background-color: #ff9500; font-weight: bold;")
+            self.btn_mode_goal_pose.setStyleSheet("background-color: #FFEBD3; color: #3b3024; font-weight: bold; border-radius: 5px; padding: 6px;")
 
             self.btn_mode_add_wpt.setEnabled(True)
-            self.btn_mode_add_wpt.setStyleSheet("background-color: #17a2b8; font-weight: bold; padding: 6px;")
+            self.btn_mode_add_wpt.setStyleSheet("background-color: #67A2C5; color: #ffffff; font-weight: bold; border-radius: 5px; padding: 6px;")
 
             self.btn_cancel_nav.setEnabled(True)
-            self.btn_cancel_nav.setStyleSheet("background-color: #dc3545; font-weight: bold; padding: 6px;")
+            self.btn_cancel_nav.setStyleSheet("background-color: #FFB6A6; color: #3d1c16; font-weight: bold; border-radius: 5px; padding: 6px;")
 
             self.btn_clear_wpt.setEnabled(True)
-            self.btn_clear_wpt.setStyleSheet("background-color: #4a4e5a; padding: 6px;")
+            self.btn_clear_wpt.setStyleSheet("background-color: #3c4250; color: #FFEBD3; border-radius: 5px; padding: 6px;")
 
             self.btn_start_wpt_following.setEnabled(True)
-            self.btn_start_wpt_following.setStyleSheet("background-color: #8e44ad; font-size: 12px; font-weight: bold; padding: 8px;")
+            self.btn_start_wpt_following.setStyleSheet("background-color: #67A2C5; color: #ffffff; font-size: 12px; font-weight: bold; border-radius: 5px; padding: 8px;")
 
             self.btn_start_through_poses.setEnabled(True)
-            self.btn_start_through_poses.setStyleSheet("background-color: #00b894; font-size: 12px; font-weight: bold; padding: 8px;")
+            self.btn_start_through_poses.setStyleSheet("background-color: #9BCEC1; color: #1a2926; font-size: 12px; font-weight: bold; border-radius: 5px; padding: 8px;")
 
             self.chk_footprint.setEnabled(True)
             self.chk_global_costmap.setEnabled(True)
             self.chk_local_costmap.setEnabled(True)
             self.chk_nav_path.setEnabled(True)
 
-            self.lbl_nav_status.setText("📍 [LOCALIZED] 已完成初始定位，功能已全部解鎖！")
+            self.lbl_nav_status.setText("📍 [LOCALIZED] 已完成初始定位，功能已解鎖！")
             self.lbl_nav_status.setStyleSheet("""
-                font-size: 13px; font-weight: bold; padding: 6px; border-radius: 4px;
-                background-color: #1c3b22; color: #40ff70; border: 1px solid #28a745;
+                font-size: 13px; font-weight: bold; padding: 6px; border-radius: 5px;
+                background-color: #213a34; color: #9BCEC1; border: 1px solid #9BCEC1;
             """)
 
     def _on_amcl_pose_check_timeout(self):
@@ -754,18 +754,17 @@ class MainWindow(QMainWindow):
 
     def setup_ui(self):
         self.setStyleSheet("""
-            QMainWindow { background-color: #101114; }
-            QWidget { color: #e0e0e0; font-family: 'Segoe UI', sans-serif; font-size: 13px; }
-            QGroupBox { font-weight: bold; border: 1px solid #292d38; border-radius: 6px; margin-top: 8px; padding-top: 10px; }
-            QGroupBox::title { subcontrol-origin: margin; left: 10px; padding: 0 5px; color: #00d2ff; }
-            QPushButton { background-color: #007acc; color: white; border-radius: 4px; padding: 6px 12px; font-weight: bold; }
-            QPushButton:disabled { background-color: #2b2e38; color: #5c6270; border: 1px solid #1f2229; }
-            QPushButton:hover { background-color: #0098e6; }
-            QPushButton:pressed { background-color: #005c99; }
-            QPushButton:checked { background-color: #ff9500; }
-            QCheckBox:disabled { color: #5c6270; }
-            QListWidget { background-color: #181a22; border: 1px solid #292d38; border-radius: 4px; }
-            QSpinBox, QComboBox { background-color: #181a22; border: 1px solid #292d38; border-radius: 4px; padding: 3px; color: #00d2ff; font-weight: bold; }
+            QMainWindow { background-color: #15171c; }
+            QWidget { color: #FFEBD3; font-family: 'Segoe UI', sans-serif; font-size: 13px; }
+            QGroupBox { font-weight: bold; border: 1px solid #2d323e; border-radius: 6px; margin-top: 8px; padding-top: 10px; background-color: #1c1f26; }
+            QGroupBox::title { subcontrol-origin: margin; left: 10px; padding: 0 5px; color: #67A2C5; font-size: 13px; }
+            QPushButton { background-color: #67A2C5; color: white; border-radius: 5px; padding: 6px 12px; font-weight: bold; }
+            QPushButton:disabled { background-color: #2e333e; color: #666d7d; border: 1px solid #232730; }
+            QPushButton:hover { opacity: 0.9; }
+            QListWidget { background-color: #15171c; border: 1px solid #2d323e; border-radius: 4px; color: #FFEBD3; }
+            QSpinBox, QComboBox { background-color: #1c1f26; border: 1px solid #2d323e; border-radius: 4px; padding: 3px; color: #9BCEC1; font-weight: bold; }
+            QCheckBox { color: #FFEBD3; }
+            QCheckBox:disabled { color: #555a66; }
             QCheckBox::indicator { width: 16px; height: 16px; }
         """)
 
@@ -1006,44 +1005,44 @@ class MainWindow(QMainWindow):
         if status_code == 4: # SUCCEEDED
             self.lbl_nav_status.setText(f"🎉 {prefix} 導航成功到達目的地！")
             self.lbl_nav_status.setStyleSheet("""
-                font-size: 14px; font-weight: bold; padding: 6px; border-radius: 4px;
-                background-color: #1b4324; color: #40ff70; border: 1px solid #28a745;
+                font-size: 13px; font-weight: bold; padding: 6px; border-radius: 5px;
+                background-color: #213a34; color: #9BCEC1; border: 1px solid #9BCEC1;
             """)
-            self.add_log_message(f"{prefix} 🎉 [SUCCEEDED] 多點巡航任務已全部成功完成！", "#40ff70")
+            self.add_log_message(f"{prefix} 🎉 [SUCCEEDED] 多點巡航任務已全部成功完成！", "#9BCEC1")
             self._unlock_nav_ui()
 
         elif status_code == 5: # ABORTED
             self.lbl_nav_status.setText(f"⚠️ {prefix} 導航失敗 (障礙阻擋/超時)")
             self.lbl_nav_status.setStyleSheet("""
-                font-size: 14px; font-weight: bold; padding: 6px; border-radius: 4px;
-                background-color: #4a151b; color: #ff5560; border: 1px solid #dc3545;
+                font-size: 13px; font-weight: bold; padding: 6px; border-radius: 5px;
+                background-color: #3d1f1b; color: #FFB6A6; border: 1px solid #FFB6A6;
             """)
-            self.add_log_message(f"{prefix} ⚠️ [ABORTED] 導航失敗！無法找到路徑或遭遇障礙物卡住！", "#ff5560")
+            self.add_log_message(f"{prefix} ⚠️ [ABORTED] 導航失敗！無法找到路徑或遭遇障礙物卡住！", "#FFB6A6")
             self._unlock_nav_ui()
 
         elif status_code == 2: # EXECUTING
             self.lbl_nav_status.setText("🔄 [EXECUTING] 導航執行中...")
             self.lbl_nav_status.setStyleSheet("""
-                font-size: 14px; font-weight: bold; padding: 6px; border-radius: 4px;
-                background-color: #17354a; color: #00d2ff; border: 1px solid #17a2b8;
+                font-size: 13px; font-weight: bold; padding: 6px; border-radius: 5px;
+                background-color: #1e2c38; color: #67A2C5; border: 1px solid #67A2C5;
             """)
-            self.add_log_message(f"{prefix} 🔄 Nav2 開始執行導航 (EXECUTING)...", "#00d2ff")
+            self.add_log_message(f"{prefix} 🔄 Nav2 開始執行導航 (EXECUTING)...", "#67A2C5")
 
         elif status_code == 1: # ACCEPTED
             self.lbl_nav_status.setText("📍 [ACCEPTED] 目標點已接收")
             self.lbl_nav_status.setStyleSheet("""
-                font-size: 14px; font-weight: bold; padding: 6px; border-radius: 4px;
-                background-color: #283820; color: #a0ff60; border: 1px solid #28a745;
+                font-size: 13px; font-weight: bold; padding: 6px; border-radius: 5px;
+                background-color: #263832; color: #9BCEC1; border: 1px solid #9BCEC1;
             """)
-            self.add_log_message(f"{prefix} 📍 Nav2 接收到巡航目標 (ACCEPTED)", "#a0ff60")
+            self.add_log_message(f"{prefix} 📍 Nav2 接收到巡航目標 (ACCEPTED)", "#9BCEC1")
             if hasattr(self, '_fw_timeout_timer'):
                 self._fw_timeout_timer.stop()
 
         elif status_code == 6: # CANCELED
             self.lbl_nav_status.setText("🛑 [CANCELED] 導航已取消")
             self.lbl_nav_status.setStyleSheet("""
-                font-size: 14px; font-weight: bold; padding: 6px; border-radius: 4px;
-                background-color: #383015; color: #ffb030; border: 1px solid #ff9500;
+                font-size: 13px; font-weight: bold; padding: 6px; border-radius: 5px;
+                background-color: #3d322a; color: #FFEBD3; border: 1px solid #FFB6A6;
             """)
             self.add_log_message(f"{prefix} 🛑 導航目標已取消 (CANCELED)", "#ffb030")
             if self._fw_task_running:
