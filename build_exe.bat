@@ -6,27 +6,22 @@ echo   ROS 2 DDS Viewer - One-Click Portable EXE Build Script
 echo ============================================================
 echo.
 
-echo 1. Activating Conda Environment (D:\condaenv\cuda)...
-call conda activate "D:\condaenv\cuda" >nul 2>&1
-if errorlevel 1 (
-    call conda activate cuda >nul 2>&1
-)
+set CONDA_PY=D:\condaenv\cuda\python.exe
 
-python --version
-echo Active Python Path:
-where python
+echo 1. Target Python: %CONDA_PY%
+"%CONDA_PY%" --version
 
 echo.
-echo 2. Checking PyInstaller executable...
-where pyinstaller >nul 2>&1
+echo 2. Checking PyInstaller module in D:\condaenv\cuda...
+"%CONDA_PY%" -m PyInstaller --version >nul 2>&1
 if errorlevel 1 (
-    echo [INFO] Installing PyInstaller in active Conda environment...
-    pip install pyinstaller
+    echo [INFO] Installing PyInstaller into D:\condaenv\cuda...
+    "%CONDA_PY%" -m pip install pyinstaller
 )
 
 echo.
 echo 3. Building Standalone Windows Portable Application...
-pyinstaller --noconfirm --onedir --windowed --name ROS2_DDS_Viewer --collect-all cyclonedds --collect-all PyQt6 --add-data dds_config.xml;. main_gui.py
+"%CONDA_PY%" -m PyInstaller --noconfirm --onedir --windowed --name ROS2_DDS_Viewer --hidden-import PyQt6 --hidden-import PyQt6.QtCore --hidden-import PyQt6.QtGui --hidden-import PyQt6.QtWidgets --collect-all PyQt6 --collect-all cyclonedds --add-data dds_config.xml;. main_gui.py
 
 if errorlevel 1 (
     echo.
