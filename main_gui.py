@@ -643,8 +643,12 @@ class MainWindow(QMainWindow):
 
         self.nav_queue = []
         self.current_wpt_index = -1
-        self.nav_running = False
         self.map_auto_fitted = False
+
+        # ── FollowWaypoints State (Server-managed Multi-Point Nav) ───────────
+        self._fw_task_running = False   # True while FollowWaypoints task is active on Nav2
+        self._last_status_code = -1     # Dedup guard to avoid spamming same status in log
+        # ─────────────────────────────────────────────────────────────────────
 
         self.setup_ui()
         self.setup_timer()
@@ -844,25 +848,38 @@ class MainWindow(QMainWindow):
         self.log_widget.addItem(item)
         self.log_widget.scrollToBottom()
 
-    def update_status_badge(self, status_code: int, status_str: str):
+    def _unlock_nav_ui(self):
+        """Re-enable Add-Waypoint button and reset start button state."""
+        self.btn_start_multi_nav.setText("▶ Start Multi-Point Nav")
+        self.btn_start_multi_nav.setStyleSheet("background-color: #28a745; font-size: 14px; padding: 8px;")
+        self.btn_mode_add_wpt.setEnabled(True)
+        self.btn_mode_add_wpt.setStyleSheet("background-color: #17a2b8;")
+
+    def update_status_badge(self, status_code: int, status_str: str, source_topic: str = ""):
+        """
+        Display Nav2 navigation status in badge and log.
+        Uses a dedup guard (self._last_status_code) to prevent repeated duplicate log messages.
+        On FollowWaypoints SUCCEEDED, resets task state and unlocks UI.
+        """
+        is_fw = "/follow_waypoints" in source_topic
+        prefix = "🚩 [FW]" if is_fw else "🎯 [Nav2]"
+
+        if status_code == self._last_status_code:
+            return
+        self._last_status_code = status_code
+
         if status_code == 4: # SUCCEEDED
             self.lbl_nav_status.setText("🎉 [SUCCEEDED] 導航成功到達目的地！")
             self.lbl_nav_status.setStyleSheet("""
                 font-size: 14px; font-weight: bold; padding: 6px; border-radius: 4px;
                 background-color: #1b4324; color: #40ff70; border: 1px solid #28a745;
             """)
-            self.add_log_message("🎉 [SUCCEEDED] 導航成功抵達目標點！", "#40ff70")
+            self.add_log_message(f"{prefix} 🎉 [SUCCEEDED] 導航成功抵達目標點！", "#40ff70")
 
-            if self.nav_running:
-                self.current_wpt_index += 1
-                if self.current_wpt_index < len(self.viewport.waypoints):
-                    self.add_log_message(f"▶ 自動前進至下一巡航點 W{self.current_wpt_index + 1}/{len(self.viewport.waypoints)}", "#00d2ff")
-                    self.dispatch_current_waypoint()
-                else:
-                    self.nav_running = False
-                    self.btn_start_multi_nav.setText("▶ Start Multi-Point Nav")
-                    self.btn_start_multi_nav.setStyleSheet("background-color: #28a745; font-size: 14px; padding: 8px;")
-                    self.add_log_message("🏆 [COMPLETE] 所有 Waypoint 點巡航任務已全部完成！", "#00d2ff")
+            if self._fw_task_running:
+                self._fw_task_running = False
+                self._unlock_nav_ui()
+                self.add_log_message("🏆 [COMPLETE] 所有 Waypoint 點巡航任務已全部完成！", "#00d2ff")
 
         elif status_code == 5: # ABORTED
             self.lbl_nav_status.setText("⚠️ [ABORTED] 導航失敗 (障礙阻擋/超時)")
@@ -870,7 +887,10 @@ class MainWindow(QMainWindow):
                 font-size: 14px; font-weight: bold; padding: 6px; border-radius: 4px;
                 background-color: #4a151b; color: #ff5560; border: 1px solid #dc3545;
             """)
-            self.add_log_message("⚠️ [ABORTED] 導航失敗！無法找到路徑或遭遇障礙物卡住！", "#ff5560")
+            self.add_log_message(f"{prefix} ⚠️ [ABORTED] 導航失敗！無法找到路徑或遭遇障礙物卡住！", "#ff5560")
+            if self._fw_task_running:
+                self._fw_task_running = False
+                self._unlock_nav_ui()
 
         elif status_code == 2: # EXECUTING
             self.lbl_nav_status.setText("🔄 [EXECUTING] 導航執行中...")
@@ -878,7 +898,7 @@ class MainWindow(QMainWindow):
                 font-size: 14px; font-weight: bold; padding: 6px; border-radius: 4px;
                 background-color: #17354a; color: #00d2ff; border: 1px solid #17a2b8;
             """)
-            self.add_log_message("🔄 Nav2 開始執行導航 (EXECUTING)...", "#00d2ff")
+            self.add_log_message(f"{prefix} 🔄 Nav2 開始執行導航 (EXECUTING)...", "#00d2ff")
 
         elif status_code == 1: # ACCEPTED
             self.lbl_nav_status.setText("📍 [ACCEPTED] 目標點已接收")
@@ -886,7 +906,7 @@ class MainWindow(QMainWindow):
                 font-size: 14px; font-weight: bold; padding: 6px; border-radius: 4px;
                 background-color: #283820; color: #a0ff60; border: 1px solid #28a745;
             """)
-            self.add_log_message("📍 Nav2 接收到新目標點 (ACCEPTED)", "#a0ff60")
+            self.add_log_message(f"{prefix} 📍 Nav2 接收到巡航目標 (ACCEPTED)", "#a0ff60")
 
         elif status_code == 6: # CANCELED
             self.lbl_nav_status.setText("🛑 [CANCELED] 導航已取消")
@@ -894,7 +914,10 @@ class MainWindow(QMainWindow):
                 font-size: 14px; font-weight: bold; padding: 6px; border-radius: 4px;
                 background-color: #383015; color: #ffb030; border: 1px solid #ff9500;
             """)
-            self.add_log_message("🛑 導航目標已取消 (CANCELED)", "#ffb030")
+            self.add_log_message(f"{prefix} 🛑 導航目標已取消 (CANCELED)", "#ffb030")
+            if self._fw_task_running:
+                self._fw_task_running = False
+                self._unlock_nav_ui()
 
     def reset_view(self):
         self.viewport.reset_view()
@@ -982,38 +1005,45 @@ class MainWindow(QMainWindow):
     def clear_all_waypoints(self):
         self.viewport.waypoints.clear()
         self.update_waypoint_list_ui()
-        self.nav_running = False
+        self._fw_task_running = False
         self.current_wpt_index = -1
-        self.btn_start_multi_nav.setText("▶ Start Multi-Point Nav")
-        self.btn_start_multi_nav.setStyleSheet("background-color: #28a745; font-size: 14px; padding: 8px;")
+        self._unlock_nav_ui()
         self.viewport.update()
         self.add_log_message("🧹 清空所有巡航點", "#a0a8b8")
 
     def start_multi_point_nav(self):
+        """
+        Send all waypoints at once to Nav2 /follow_waypoints Action Server.
+        Uses the exact same server-side mechanism as RViz2 Nav2 Panel.
+        Closing the GUI client window will NOT interrupt or cancel the robot's navigation task!
+        """
         if len(self.viewport.waypoints) == 0:
-            QMessageBox.warning(self, "No Waypoints", "Please add at least 1 Waypoint on the 3D map first!")
+            QMessageBox.warning(self, "No Waypoints", "Please add at least 1 Waypoint on the map first!")
             return
 
-        if self.nav_running:
-            self.nav_running = False
-            self.btn_start_multi_nav.setText("▶ Resume Multi-Point Nav")
-            self.btn_start_multi_nav.setStyleSheet("background-color: #28a745; font-size: 14px; padding: 8px;")
-            self.add_log_message("⏸ 暫停多點巡航任務", "#ff9500")
-        else:
-            self.nav_running = True
-            self.btn_start_multi_nav.setText("⏸ Pause Navigation")
-            self.btn_start_multi_nav.setStyleSheet("background-color: #ff9500; font-size: 14px; padding: 8px;")
-            if self.current_wpt_index < 0 or self.current_wpt_index >= len(self.viewport.waypoints):
-                self.current_wpt_index = 0
-            self.add_log_message(f"🚀 啟動多點巡航 (總計 {len(self.viewport.waypoints)} 個目標點)", "#40ff70")
-            self.dispatch_current_waypoint()
+        n = len(self.viewport.waypoints)
+        self._fw_task_running = True
+        self._last_status_code = -1
 
-    def dispatch_current_waypoint(self):
-        if not self.nav_running or self.current_wpt_index >= len(self.viewport.waypoints):
-            return
-        wpt = self.viewport.waypoints[self.current_wpt_index]
-        self.dds_pub.publish_goal_pose(wpt["x"], wpt["y"], wpt["yaw"], frame_id=self.viewport.fixed_frame)
-        self.add_log_message(f"🎯 發送巡航點 W{self.current_wpt_index + 1}/{len(self.viewport.waypoints)}: ({wpt['x']:.2f}, {wpt['y']:.2f})", "#00d2ff")
+        self.btn_start_multi_nav.setText(f"⏳ 巡航中... ({n} 個點)")
+        self.btn_start_multi_nav.setStyleSheet("background-color: #ff9500; font-size: 14px; padding: 8px;")
+        
+        # Lock Add Waypoint button to prevent modifying points during active navigation
+        self.btn_mode_add_wpt.setEnabled(False)
+        self.btn_mode_add_wpt.setStyleSheet("background-color: #2a3540; color: #556; font-weight: bold;")
+
+        self.dds_pub.publish_follow_waypoints(
+            self.viewport.waypoints,
+            frame_id=self.viewport.fixed_frame
+        )
+        self.add_log_message(
+            f"🚀 已發送 {n} 個 Waypoint 至 Nav2 /follow_waypoints 伺服器",
+            "#40ff70"
+        )
+        self.add_log_message(
+            "💡 Nav2 伺服器端管理巡航序列，關閉此視窗不會中斷機器人任務",
+            "#ffb030"
+        )
 
     def toggle_dds_listener(self):
         if self.dds_thread and self.dds_thread.running:
@@ -1032,10 +1062,10 @@ class MainWindow(QMainWindow):
             self.add_log_message(f"▶ 啟動 DDS 監聽服務 (Domain {domain_id})", "#40ff70")
 
     def on_dds_message_received(self, topic_name: str, msg: dict):
-        if topic_name == "/navigate_to_pose/_action/status":
+        if topic_name in ("/navigate_to_pose/_action/status", "/follow_waypoints/_action/status"):
             code = msg.get("status_code", 0)
             status_str = msg.get("status_str", "UNKNOWN")
-            self.update_status_badge(code, status_str)
+            self.update_status_badge(code, status_str, topic_name)
 
         elif topic_name == "/scan" and "points_3d" in msg:
             self.viewport.laser_points = msg["points_3d"]

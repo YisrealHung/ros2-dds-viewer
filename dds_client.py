@@ -40,7 +40,7 @@ from cyclonedds.domain import DomainParticipant
 from cyclonedds.topic import Topic
 from cyclonedds.sub import DataReader
 from cyclonedds.idl import IdlStruct
-from cyclonedds.idl.types import sequence, float32, float64, uint32, int32, int8, uint8
+from cyclonedds.idl.types import sequence, array, float32, float64, uint32, int32, int8, uint8
 from cyclonedds.qos import Qos, Policy
 
 # ================= ROS 2 IDL Message Struct Definitions =================
@@ -100,7 +100,7 @@ class PathMsg(IdlStruct, typename='nav_msgs::msg::dds_::Path_'):
 
 @dataclass
 class UUIDMsg(IdlStruct, typename='unique_identifier_msgs::msg::dds_::UUID_'):
-    uuid: sequence[uint8]
+    uuid: array[uint8, 16]
 
 @dataclass
 class GoalInfo(IdlStruct, typename='action_msgs::msg::dds_::GoalInfo_'):
@@ -232,6 +232,9 @@ class DDSListenerThread(threading.Thread):
             topic_status = Topic(dp, 'rt/navigate_to_pose/_action/status', GoalStatusArray)
             reader_status = DataReader(dp, topic_status, qos=qos_scan)
 
+            topic_status_fw = Topic(dp, 'rt/follow_waypoints/_action/status', GoalStatusArray)
+            reader_status_fw = DataReader(dp, topic_status_fw, qos=qos_scan)
+
             topic_tf = Topic(dp, 'rt/tf', TFMessage)
             reader_tf = DataReader(dp, topic_tf, qos=qos_tf)
 
@@ -252,6 +255,7 @@ class DDSListenerThread(threading.Thread):
                 ("/path", reader_plan2, "nav_msgs/msg/Path"),
                 ("/received_global_plan", reader_plan3, "nav_msgs/msg/Path"),
                 ("/navigate_to_pose/_action/status", reader_status, "action_msgs/msg/GoalStatusArray"),
+                ("/follow_waypoints/_action/status", reader_status_fw, "action_msgs/msg/GoalStatusArray"),
                 ("/tf", reader_tf, "tf2_msgs/msg/TFMessage"),
                 ("/tf_static", reader_tf_static, "tf2_msgs/msg/TFMessage")
             ]

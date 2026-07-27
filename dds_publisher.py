@@ -30,7 +30,7 @@ from cyclonedds.domain import DomainParticipant
 from cyclonedds.topic import Topic
 from cyclonedds.pub import DataWriter
 from cyclonedds.idl import IdlStruct
-from cyclonedds.idl.types import sequence, float32, float64, uint32, int32, uint8
+from cyclonedds.idl.types import sequence, array, float32, float64, uint32, int32, uint8
 from cyclonedds.qos import Qos, Policy
 
 # ================= ROS 2 IDL Message & Action Struct Definitions =================
@@ -78,10 +78,10 @@ class PoseWithCovarianceStamped(IdlStruct, typename='geometry_msgs::msg::dds_::P
     header: Header
     pose: PoseWithCovariance
 
-# Nav2 Action Structs (NavigateToPose)
+# Nav2 Action Structs (NavigateToPose - single goal)
 @dataclass
 class UUIDMsg(IdlStruct, typename='unique_identifier_msgs::msg::dds_::UUID_'):
-    uuid: sequence[uint8]
+    uuid: array[uint8, 16]
 
 @dataclass
 class NavigateToPoseGoal(IdlStruct, typename='nav2_msgs::action::dds_::NavigateToPose_Goal_'):
@@ -92,6 +92,16 @@ class NavigateToPoseGoal(IdlStruct, typename='nav2_msgs::action::dds_::NavigateT
 class SendGoalRequest(IdlStruct, typename='nav2_msgs::action::dds_::NavigateToPose_SendGoal_Request_'):
     goal_id: UUIDMsg
     goal: NavigateToPoseGoal
+
+# Nav2 Action Structs (FollowWaypoints - multi goal server managed)
+@dataclass
+class FollowWaypointsGoal(IdlStruct, typename='nav2_msgs::action::dds_::FollowWaypoints_Goal_'):
+    poses: sequence[PoseStamped]
+
+@dataclass
+class SendFollowWaypointsGoalRequest(IdlStruct, typename='nav2_msgs::action::dds_::FollowWaypoints_SendGoal_Request_'):
+    goal_id: UUIDMsg
+    goal: FollowWaypointsGoal
 
 
 def yaw_to_quaternion(yaw: float) -> Quaternion:
@@ -105,6 +115,7 @@ class DDSPublisher:
         self.dp: Optional[DomainParticipant] = None
         self.writer_goal: Optional[DataWriter] = None
         self.writer_action: Optional[DataWriter] = None
+        self.writer_follow_waypoints: Optional[DataWriter] = None
         self.writer_init: Optional[DataWriter] = None
         self._init_publisher()
 
@@ -125,11 +136,15 @@ class DDSPublisher:
             topic_action = Topic(self.dp, 'rt/navigate_to_pose/_action/send_goal', SendGoalRequest)
             self.writer_action = DataWriter(self.dp, topic_action, qos=qos_vol)
 
-            # Topic 3: /initialpose
+            # Action 3: /follow_waypoints Action Goal (Server-managed Multi-Point Nav)
+            topic_fw = Topic(self.dp, 'rt/follow_waypoints/_action/send_goal', SendFollowWaypointsGoalRequest)
+            self.writer_follow_waypoints = DataWriter(self.dp, topic_fw, qos=qos_vol)
+
+            # Topic 4: /initialpose
             topic_init = Topic(self.dp, 'rt/initialpose', PoseWithCovarianceStamped)
             self.writer_init = DataWriter(self.dp, topic_init, qos=qos_vol)
 
-            print(f"[DDS Publisher] Native DataWriters created for /goal_pose, /navigate_to_pose action, and /initialpose on Domain {self.domain_id}")
+            print(f"[DDS Publisher] Native DataWriters created for /goal_pose, /navigate_to_pose, /follow_waypoints, /initialpose on Domain {self.domain_id}")
         except Exception as e:
             print(f"[DDS Publisher Error] {e}")
 
@@ -195,3 +210,36 @@ class DDSPublisher:
             )
             self.writer_action.write(action_req)
             print(f"[DDS Publisher] Native Action Write /navigate_to_pose ({frame_id}): x={x:.2f}, y={y:.2f}, yaw={math.degrees(yaw):.1f}°")
+
+    def publish_follow_waypoints(self, waypoints: list, frame_id: str = "map"):
+        """
+        Publish multi-waypoint sequence directly to Nav2 /follow_waypoints Action Server.
+        Nav2 manages waypoint sequencing internally on the robot server side.
+        Closing the GUI client window will NOT cancel or interrupt the robot's navigation!
+        """
+        if not self.writer_follow_waypoints:
+            print("[DDS Publisher Error] DataWriter for /follow_waypoints not initialized")
+            return
+
+        now_sec = int(time.time())
+        now_nsec = int((time.time() - now_sec) * 1e9)
+
+        poses_list = []
+        for wp in waypoints:
+            q = yaw_to_quaternion(wp["yaw"])
+            ps = PoseStamped(
+                header=Header(stamp=Time(sec=now_sec, nanosec=now_nsec), frame_id=frame_id),
+                pose=Pose(
+                    position=Vector3(x=float(wp["x"]), y=float(wp["y"]), z=0.0),
+                    orientation=q
+                )
+            )
+            poses_list.append(ps)
+
+        u_bytes = list(uuid.uuid4().bytes)
+        action_req = SendFollowWaypointsGoalRequest(
+            goal_id=UUIDMsg(uuid=u_bytes),
+            goal=FollowWaypointsGoal(poses=poses_list)
+        )
+        self.writer_follow_waypoints.write(action_req)
+        print(f"[DDS Publisher] Native Action Write /follow_waypoints ({frame_id}): {len(waypoints)} waypoints dispatched to Nav2 Action Server.")
