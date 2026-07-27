@@ -12,16 +12,12 @@ echo 1. Target Python: %CONDA_PY%
 "%CONDA_PY%" --version
 
 echo.
-echo 2. Checking PyInstaller module in D:\condaenv\cuda...
-"%CONDA_PY%" -m PyInstaller --version >nul 2>&1
-if errorlevel 1 (
-    echo [INFO] Installing PyInstaller into D:\condaenv\cuda...
-    "%CONDA_PY%" -m pip install pyinstaller
-)
+echo 2. Ensuring required packages (PyQt6, cyclonedds, numpy, pyinstaller)...
+"%CONDA_PY%" -m pip install PyQt6 cyclonedds numpy pyinstaller
 
 echo.
 echo 3. Building Standalone Windows Portable Application...
-"%CONDA_PY%" -m PyInstaller --noconfirm --onedir --windowed --name ROS2_DDS_Viewer --hidden-import PyQt6 --hidden-import PyQt6.QtCore --hidden-import PyQt6.QtGui --hidden-import PyQt6.QtWidgets --collect-all PyQt6 --collect-all cyclonedds --add-data dds_config.xml;. main_gui.py
+"%CONDA_PY%" -m PyInstaller --noconfirm --onedir --windowed --name ROS2_DDS_Viewer --collect-all PyQt6 --collect-all cyclonedds --add-data dds_config.xml;. main_gui.py
 
 if errorlevel 1 (
     echo.
