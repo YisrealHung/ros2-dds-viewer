@@ -652,13 +652,59 @@ class MainWindow(QMainWindow):
 
         self.setup_ui()
         self.setup_timer()
+        self._update_initial_localization_lock(False)  # Force Lock All Buttons on Startup!
         self.toggle_dds_listener()
 
-        # Start 8s check: if no /amcl_pose is received, prompt user to click 2D Pose Estimate
-        self.amcl_check_timer = QTimer(self)
-        self.amcl_check_timer.setSingleShot(True)
-        self.amcl_check_timer.timeout.connect(self._on_amcl_pose_check_timeout)
-        self.amcl_check_timer.start(8000)
+    def _update_initial_localization_lock(self, is_completed: bool):
+        """
+        Enforce startup safety lock.
+        Until initial pose is set: only static map is shown, and all other buttons are disabled (grey).
+        """
+        self.viewport.user_initial_pose_set = is_completed
+
+        if not is_completed:
+            # Disable (grey out) all non-initial-pose buttons
+            self.btn_mode_goal_pose.setEnabled(False)
+            self.btn_mode_add_wpt.setEnabled(False)
+            self.btn_cancel_nav.setEnabled(False)
+            self.btn_clear_wpt.setEnabled(False)
+            self.btn_start_wpt_following.setEnabled(False)
+            self.btn_start_through_poses.setEnabled(False)
+
+            # Disable non-static-map layer checkboxes
+            self.chk_footprint.setEnabled(False)
+            self.chk_global_costmap.setEnabled(False)
+            self.chk_local_costmap.setEnabled(False)
+            self.chk_nav_path.setEnabled(False)
+
+            # Ensure only 2D Pose Estimate is enabled
+            self.btn_mode_init_pose.setEnabled(True)
+
+            self.lbl_nav_status.setText("🔒 [LOCKED] 請點擊 2D Pose Estimate 完成機器人初始定位")
+            self.lbl_nav_status.setStyleSheet("""
+                font-size: 12px; font-weight: bold; padding: 6px; border-radius: 4px;
+                background-color: #382c15; color: #ffc107; border: 1px solid #ff9500;
+            """)
+        else:
+            # Unlock all buttons and layer checkboxes
+            self.btn_mode_init_pose.setEnabled(True)
+            self.btn_mode_goal_pose.setEnabled(True)
+            self.btn_mode_add_wpt.setEnabled(True)
+            self.btn_cancel_nav.setEnabled(True)
+            self.btn_clear_wpt.setEnabled(True)
+            self.btn_start_wpt_following.setEnabled(True)
+            self.btn_start_through_poses.setEnabled(True)
+
+            self.chk_footprint.setEnabled(True)
+            self.chk_global_costmap.setEnabled(True)
+            self.chk_local_costmap.setEnabled(True)
+            self.chk_nav_path.setEnabled(True)
+
+            self.lbl_nav_status.setText("📍 [LOCALIZED] 已完成初始定位，功能已全部解鎖！")
+            self.lbl_nav_status.setStyleSheet("""
+                font-size: 13px; font-weight: bold; padding: 6px; border-radius: 4px;
+                background-color: #1c3b22; color: #40ff70; border: 1px solid #28a745;
+            """)
 
     def _on_amcl_pose_check_timeout(self):
         """Prompt operator if /amcl_pose was not received automatically after 8 seconds."""
@@ -1010,15 +1056,10 @@ class MainWindow(QMainWindow):
         frame_id = self.viewport.fixed_frame
         if mode == InteractionMode.INITIAL_POSE:
             self.dds_pub.publish_initial_pose(x, y, yaw, frame_id=frame_id)
-            self.viewport.user_initial_pose_set = True
+            self._update_initial_localization_lock(True)
             self.viewport.update()
 
-            self.add_log_message(f"📍 設定初始位置與姿態 ({frame_id}): ({x:.2f}, {y:.2f}, {math.degrees(yaw):.1f}°)", "#40ff70")
-            self.lbl_nav_status.setText("📍 [LOCALIZED] 已完成初始定位設定！")
-            self.lbl_nav_status.setStyleSheet("""
-                font-size: 13px; font-weight: bold; padding: 6px; border-radius: 4px;
-                background-color: #1c3b22; color: #40ff70; border: 1px solid #28a745;
-            """)
+            self.add_log_message(f"📍 設定初始位置與姿態 ({frame_id}): ({x:.2f}, {y:.2f}, {math.degrees(yaw):.1f}°)，已成功解鎖所有功能！", "#40ff70")
             self.statusBar().showMessage(f"Sent /initialpose ({frame_id}): ({x:.2f}, {y:.2f}, {math.degrees(yaw):.1f}°)")
             self.set_interaction_mode(InteractionMode.NONE)
 
@@ -1137,15 +1178,10 @@ class MainWindow(QMainWindow):
         if topic_name == "/amcl_pose":
             if not self.amcl_pose_received:
                 self.amcl_pose_received = True
-                self.viewport.user_initial_pose_set = True
-                self.lbl_nav_status.setText("📍 [LOCALIZED] 已自動接收 /amcl_pose 機器人定位！")
-                self.lbl_nav_status.setStyleSheet("""
-                    font-size: 13px; font-weight: bold; padding: 6px; border-radius: 4px;
-                    background-color: #1c3b22; color: #40ff70; border: 1px solid #28a745;
-                """)
+                self._update_initial_localization_lock(True)
                 deg = math.degrees(msg.get("yaw", 0.0))
                 self.add_log_message(
-                    f"📍 [AMCL] 自動讀取機器人定位: ({msg['x']:.2f}, {msg['y']:.2f}, {deg:.1f}°)，已完成初始設定！",
+                    f"📍 [AMCL] 自動讀取機器人定位: ({msg['x']:.2f}, {msg['y']:.2f}, {deg:.1f}°)，已完成初始設定並解鎖功能！",
                     "#40ff70"
                 )
 
