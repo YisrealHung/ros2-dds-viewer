@@ -1285,7 +1285,30 @@ class MainWindow(QMainWindow):
             self.combo_fixed_frame.blockSignals(False)
 
 
+def auto_check_and_setup_firewall():
+    """
+    Automatically check and register Windows Firewall rules for ROS 2 DDS UDP ports (7400-7600).
+    Runs silently if rules already exist.
+    """
+    if os.name != 'nt':
+        return
+    try:
+        cmd_check = 'netsh advfirewall firewall show rule name="ROS2_DDS_Viewer"'
+        res = subprocess.run(cmd_check, capture_output=True, text=True, shell=True)
+        if "ROS2_DDS_Viewer" in res.stdout:
+            return  # Rule already configured, skip!
+
+        # Rule missing, request elevation to add firewall rule
+        rule_cmd = (
+            'netsh advfirewall firewall add rule name="ROS2_DDS_Viewer" dir=in action=allow protocol=UDP localport=7400-7600 & '
+            'netsh advfirewall firewall add rule name="ROS2_DDS_Viewer_Out" dir=out action=allow protocol=UDP localport=7400-7600'
+        )
+        ctypes.windll.shell32.ShellExecuteW(None, "runas", "cmd.exe", f"/c {rule_cmd}", None, 0)
+    except Exception as e:
+        print(f"[Firewall Auto-Setup Note] {e}")
+
 def main():
+    auto_check_and_setup_firewall()
     app = QApplication(sys.argv)
     win = MainWindow()
     win.show()
