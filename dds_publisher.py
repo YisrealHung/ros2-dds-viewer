@@ -17,7 +17,7 @@ if getattr(sys, 'frozen', False):
 else:
     BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
-XML_PATH = os.path.join(BASE_DIR, "cyclonedds.xml")
+XML_PATH = os.path.join(BASE_DIR, "dds_config.xml")
 if not os.path.exists(XML_PATH):
     with open(XML_PATH, "w", encoding="utf-8") as f:
         f.write("""<CycloneDDS xmlns="https://cdds.io/config">
