@@ -231,6 +231,12 @@ class DDSListenerThread(threading.Thread):
             topic_footprint3 = Topic(dp, 'rt/footprint', PolygonStamped)
             reader_footprint3 = DataReader(dp, topic_footprint3, qos=qos_scan)
 
+            topic_footprint4 = Topic(dp, 'rt/local_costmap/published_footprint', PolygonStamped)
+            reader_footprint4 = DataReader(dp, topic_footprint4, qos=qos_scan)
+
+            topic_footprint5 = Topic(dp, 'rt/global_costmap/published_footprint', PolygonStamped)
+            reader_footprint5 = DataReader(dp, topic_footprint5, qos=qos_scan)
+
             # Nav2 Path Topics
             topic_plan1 = Topic(dp, 'rt/plan', PathMsg)
             reader_plan1 = DataReader(dp, topic_plan1, qos=qos_scan)
