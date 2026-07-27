@@ -271,6 +271,8 @@ class DDSListenerThread(threading.Thread):
                 ("/local_costmap/footprint", reader_footprint1, "geometry_msgs/msg/PolygonStamped"),
                 ("/global_costmap/footprint", reader_footprint2, "geometry_msgs/msg/PolygonStamped"),
                 ("/footprint", reader_footprint3, "geometry_msgs/msg/PolygonStamped"),
+                ("/local_costmap/published_footprint", reader_footprint4, "geometry_msgs/msg/PolygonStamped"),
+                ("/global_costmap/published_footprint", reader_footprint5, "geometry_msgs/msg/PolygonStamped"),
                 ("/plan", reader_plan1, "nav_msgs/msg/Path"),
                 ("/path", reader_plan2, "nav_msgs/msg/Path"),
                 ("/received_global_plan", reader_plan3, "nav_msgs/msg/Path"),

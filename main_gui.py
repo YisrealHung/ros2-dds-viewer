@@ -847,7 +847,7 @@ class MainWindow(QMainWindow):
         self.chk_static_map.toggled.connect(self.on_static_map_toggled)
         map_layers_layout.addWidget(self.chk_static_map)
 
-        self.chk_footprint = QCheckBox("📐 Footprint (/local_costmap/footprint)")
+        self.chk_footprint = QCheckBox("📐 Footprint (/local_costmap/published_footprint)")
         self.chk_footprint.setChecked(True)
         self.chk_footprint.toggled.connect(self.on_footprint_toggled)
         map_layers_layout.addWidget(self.chk_footprint)
@@ -1233,7 +1233,7 @@ class MainWindow(QMainWindow):
                 self.viewport.laser_frame_id = msg["header"]["frame_id"]
             self.viewport.update()
 
-        elif topic_name in ("/local_costmap/footprint", "/global_costmap/footprint", "/footprint") and "points_3d" in msg:
+        elif topic_name in ("/local_costmap/published_footprint", "/global_costmap/published_footprint", "/local_costmap/footprint", "/global_costmap/footprint", "/footprint") and "points_3d" in msg:
             self.viewport.footprint_points = msg["points_3d"]
             if "header" in msg and "frame_id" in msg["header"]:
                 self.viewport.footprint_frame_id = msg["header"]["frame_id"]
