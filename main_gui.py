@@ -402,9 +402,9 @@ class Viewport3D(QWidget):
 
     def draw_axes(self, painter: QPainter, w: float, h: float, z_offset: float = 0.04):
         axes_pts = np.array([
-            [0, 0, z_offset], [0.4, 0, z_offset],
-            [0, 0, z_offset], [0, 0.4, z_offset],
-            [0, 0, z_offset], [0, 0, 0.4 + z_offset]
+            [0, 0, z_offset], [0.2, 0, z_offset],
+            [0, 0, z_offset], [0, 0.2, z_offset],
+            [0, 0, z_offset], [0, 0, 0.2 + z_offset]
         ], dtype=np.float32)
 
         if self.tf_tree:
@@ -412,11 +412,11 @@ class Viewport3D(QWidget):
 
         sx, sy, _ = self.project_3d_to_2d(axes_pts, w, h)
         if len(sx) == 6:
-            painter.setPen(QPen(QColor(255, 60, 60), 3))
+            painter.setPen(QPen(QColor(255, 90, 90), 2))
             painter.drawLine(QPointF(sx[0], sy[0]), QPointF(sx[1], sy[1]))
-            painter.setPen(QPen(QColor(60, 230, 60), 3))
+            painter.setPen(QPen(QColor(155, 206, 193), 2))
             painter.drawLine(QPointF(sx[2], sy[2]), QPointF(sx[3], sy[3]))
-            painter.setPen(QPen(QColor(60, 160, 255), 3))
+            painter.setPen(QPen(QColor(103, 162, 197), 2))
             painter.drawLine(QPointF(sx[4], sy[4]), QPointF(sx[5], sy[5]))
 
     def draw_map_quad(self, painter: QPainter, w: float, h: float, map_msg: dict, pixmap: QPixmap, z_offset: float = 0.0):
