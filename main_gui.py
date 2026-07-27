@@ -907,6 +907,8 @@ class MainWindow(QMainWindow):
                 background-color: #283820; color: #a0ff60; border: 1px solid #28a745;
             """)
             self.add_log_message(f"{prefix} 📍 Nav2 接收到巡航目標 (ACCEPTED)", "#a0ff60")
+            if hasattr(self, '_fw_timeout_timer'):
+                self._fw_timeout_timer.stop()
 
         elif status_code == 6: # CANCELED
             self.lbl_nav_status.setText("🛑 [CANCELED] 導航已取消")
@@ -1044,6 +1046,26 @@ class MainWindow(QMainWindow):
             "💡 Nav2 伺服器端管理巡航序列，關閉此視窗不會中斷機器人任務",
             "#ffb030"
         )
+
+        # 5-second response timeout check
+        self._fw_timeout_timer = QTimer(self)
+        self._fw_timeout_timer.setSingleShot(True)
+        self._fw_timeout_timer.timeout.connect(self._on_fw_timeout)
+        self._fw_timeout_timer.start(5000)
+
+    def _on_fw_timeout(self):
+        """Triggered if no ACCEPTED status was received from /follow_waypoints after 5s."""
+        if self._fw_task_running and self._last_status_code == -1:
+            self._fw_task_running = False
+            self._unlock_nav_ui()
+            self.add_log_message(
+                "⚠️ [無回應超時] 機器人端的 /follow_waypoints 伺服器未回應！",
+                "#ff5560"
+            )
+            self.add_log_message(
+                "👉 請檢查機器人端是否已啟用 nav2_waypoint_follower 節點 (如 ros2 action list | grep follow_waypoints)",
+                "#ffb030"
+            )
 
     def toggle_dds_listener(self):
         if self.dds_thread and self.dds_thread.running:
