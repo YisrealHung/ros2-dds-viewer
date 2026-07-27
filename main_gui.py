@@ -842,6 +842,12 @@ class MainWindow(QMainWindow):
         log_box_layout = QVBoxLayout(log_box)
 
         self.log_widget = QListWidget()
+        self.log_widget.setWordWrap(True)
+        self.log_widget.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.log_widget.setStyleSheet("""
+            QListWidget { background-color: #14161d; border: 1px solid #292d38; border-radius: 4px; }
+            QListWidget::item { padding: 5px; border-bottom: 1px solid #222633; }
+        """)
         log_box_layout.addWidget(self.log_widget)
 
         btn_clear_log = QPushButton("🧹 Clear Log")
