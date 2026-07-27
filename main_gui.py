@@ -789,12 +789,6 @@ class MainWindow(QMainWindow):
         nav_tools_box = QGroupBox("Interactive 3D Tools")
         nav_tools_layout = QVBoxLayout(nav_tools_box)
 
-        self.btn_mode_none = QPushButton("Map View Mode (旋轉/檢視模式)")
-        self.btn_mode_none.setCheckable(True)
-        self.btn_mode_none.setChecked(True)
-        self.btn_mode_none.clicked.connect(lambda: self.set_interaction_mode(InteractionMode.NONE))
-        nav_tools_layout.addWidget(self.btn_mode_none)
-
         self.btn_mode_init_pose = QPushButton("📍 2D Pose Estimate (/initialpose)")
         self.btn_mode_init_pose.setCheckable(True)
         self.btn_mode_init_pose.setStyleSheet("background-color: #28a745;")
@@ -820,7 +814,7 @@ class MainWindow(QMainWindow):
         wpt_layout = QVBoxLayout(wpt_box)
 
         self.wpt_list_widget = QListWidget()
-        self.wpt_list_widget.setMaximumHeight(90)
+        self.wpt_list_widget.setMaximumHeight(125)  # Increased from 90 to 125 for better visibility
         wpt_layout.addWidget(self.wpt_list_widget)
 
         wpt_btn_row = QHBoxLayout()
@@ -1005,7 +999,6 @@ class MainWindow(QMainWindow):
 
     def set_interaction_mode(self, mode: str):
         self.viewport.mode = mode
-        self.btn_mode_none.setChecked(mode == InteractionMode.NONE)
         self.btn_mode_init_pose.setChecked(mode == InteractionMode.INITIAL_POSE)
         self.btn_mode_goal_pose.setChecked(mode == InteractionMode.GOAL_POSE)
         self.btn_mode_add_wpt.setChecked(mode == InteractionMode.ADD_WAYPOINT)
