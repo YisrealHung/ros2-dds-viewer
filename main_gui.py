@@ -691,8 +691,8 @@ class MainWindow(QMainWindow):
         sidebar_layout.addWidget(title_lbl)
         sidebar_layout.addWidget(subtitle_lbl)
 
-        # 1. Nav2 Real-Time Status & Event Log Box
-        status_box = QGroupBox("Nav2 Status & Event Log (導航狀態訊息)")
+        # 1. Nav2 Real-Time Status Badge
+        status_box = QGroupBox("Nav2 Real-Time Status (導航狀態)")
         status_box_layout = QVBoxLayout(status_box)
 
         self.lbl_nav_status = QLabel("[UNLOCALIZED] 📍 請點擊 2D Pose Estimate 在地圖畫出初始位置")
@@ -702,11 +702,6 @@ class MainWindow(QMainWindow):
             background-color: #382c15; color: #ffc107; border: 1px solid #ff9500;
         """)
         status_box_layout.addWidget(self.lbl_nav_status)
-
-        self.log_widget = QListWidget()
-        self.log_widget.setMaximumHeight(130)
-        status_box_layout.addWidget(self.log_widget)
-
         sidebar_layout.addWidget(status_box)
 
         # 2. DDS Domain & Fixed Frame Config
@@ -831,11 +826,33 @@ class MainWindow(QMainWindow):
 
         splitter.addWidget(sidebar)
 
-        # ================= RIGHT 3D VIEWPORT =================
+        # ================= CENTER 3D VIEWPORT =================
         self.viewport = Viewport3D()
         self.viewport.on_pose_selected_cb = self.on_3d_pose_selected
         splitter.addWidget(self.viewport)
-        splitter.setSizes([350, 950])
+
+        # ================= RIGHT EVENT LOG SIDEBAR =================
+        right_sidebar = QWidget()
+        right_layout = QVBoxLayout(right_sidebar)
+        right_layout.setContentsMargins(10, 0, 0, 0)
+        right_sidebar.setMinimumWidth(260)
+        right_sidebar.setMaximumWidth(360)
+
+        log_box = QGroupBox("System Event Log (系統與導航日誌)")
+        log_box_layout = QVBoxLayout(log_box)
+
+        self.log_widget = QListWidget()
+        log_box_layout.addWidget(self.log_widget)
+
+        btn_clear_log = QPushButton("🧹 Clear Log")
+        btn_clear_log.setStyleSheet("background-color: #3a3f4d; margin-top: 4px;")
+        btn_clear_log.clicked.connect(self.log_widget.clear)
+        log_box_layout.addWidget(btn_clear_log)
+
+        right_layout.addWidget(log_box)
+        splitter.addWidget(right_sidebar)
+
+        splitter.setSizes([310, 740, 300])
 
         self.add_log_message("System initialized. Only Static Map displayed. Please click 2D Pose Estimate.")
         self.statusBar().showMessage("Ready. Select 2D Pose Estimate and draw arrow on map to localize.")
