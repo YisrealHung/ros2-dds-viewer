@@ -1165,13 +1165,16 @@ class MainWindow(QMainWindow):
             self.viewport.update()
 
         elif topic_name == "/map":
+            is_first_map = (self.viewport.static_map_msg is None)
             self.viewport.static_map_msg = msg
             self.viewport.static_map_pixmap = occupancy_grid_to_qpixmap(msg["data"], layer_type="STATIC")
             
             # Auto-fit initial perspective to match Static Map dimensions
-            if not self.map_auto_fitted:
+            if not self.map_auto_fitted or is_first_map:
                 self.viewport.auto_fit_static_map()
                 self.map_auto_fitted = True
+                gh, gw = msg["data"].shape
+                self.add_log_message(f"🗺️ [靜態地圖] 成功載入 Nav2 /map 地圖 ({gw}x{gh} 像素, 解析度 {msg['resolution']}m/px)", "#00d2ff")
 
             self.viewport.update()
 
