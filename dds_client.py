@@ -247,6 +247,9 @@ class DDSListenerThread(threading.Thread):
             topic_status_fw = Topic(dp, 'rt/follow_waypoints/_action/status', GoalStatusArray)
             reader_status_fw = DataReader(dp, topic_status_fw, qos=qos_scan)
 
+            topic_status_tp = Topic(dp, 'rt/navigate_through_poses/_action/status', GoalStatusArray)
+            reader_status_tp = DataReader(dp, topic_status_tp, qos=qos_scan)
+
             topic_amcl = Topic(dp, 'rt/amcl_pose', PoseWithCovarianceStamped)
             reader_amcl = DataReader(dp, topic_amcl, qos=qos_scan)
 
@@ -272,6 +275,7 @@ class DDSListenerThread(threading.Thread):
                 ("/received_global_plan", reader_plan3, "nav_msgs/msg/Path"),
                 ("/navigate_to_pose/_action/status", reader_status, "action_msgs/msg/GoalStatusArray"),
                 ("/follow_waypoints/_action/status", reader_status_fw, "action_msgs/msg/GoalStatusArray"),
+                ("/navigate_through_poses/_action/status", reader_status_tp, "action_msgs/msg/GoalStatusArray"),
                 ("/tf", reader_tf, "tf2_msgs/msg/TFMessage"),
                 ("/tf_static", reader_tf_static, "tf2_msgs/msg/TFMessage")
             ]

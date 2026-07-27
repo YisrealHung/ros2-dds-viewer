@@ -103,6 +103,17 @@ class SendFollowWaypointsGoalRequest(IdlStruct, typename='nav2_msgs::action::dds
     goal_id: UUIDMsg
     goal: FollowWaypointsGoal
 
+# Nav2 Action Structs (NavigateThroughPoses - smooth waypoint navigation server managed)
+@dataclass
+class NavigateThroughPosesGoal(IdlStruct, typename='nav2_msgs::action::dds_::NavigateThroughPoses_Goal_'):
+    poses: sequence[PoseStamped]
+    behavior_tree: str
+
+@dataclass
+class SendNavigateThroughPosesGoalRequest(IdlStruct, typename='nav2_msgs::action::dds_::NavigateThroughPoses_SendGoal_Request_'):
+    goal_id: UUIDMsg
+    goal: NavigateThroughPosesGoal
+
 
 def yaw_to_quaternion(yaw: float) -> Quaternion:
     half = yaw * 0.5
@@ -116,6 +127,7 @@ class DDSPublisher:
         self.writer_goal: Optional[DataWriter] = None
         self.writer_action: Optional[DataWriter] = None
         self.writer_follow_waypoints: Optional[DataWriter] = None
+        self.writer_nav_through_poses: Optional[DataWriter] = None
         self.writer_init: Optional[DataWriter] = None
         self._init_publisher()
 
@@ -132,25 +144,26 @@ class DDSPublisher:
             topic_goal = Topic(self.dp, 'rt/goal_pose', PoseStamped)
             self.writer_goal = DataWriter(self.dp, topic_goal, qos=qos_vol)
 
-            # Action 2: /navigate_to_pose Action Goal Service (both rq/ and rt/ for compatibility)
+            # Action 2: /navigate_to_pose Action Goal Service
             topic_action_rq = Topic(self.dp, 'rq/navigate_to_pose/_action/send_goalRequest', SendGoalRequest)
             self.writer_action = DataWriter(self.dp, topic_action_rq, qos=qos_vol)
 
             topic_action_rt = Topic(self.dp, 'rt/navigate_to_pose/_action/send_goal', SendGoalRequest)
             self.writer_action_rt = DataWriter(self.dp, topic_action_rt, qos=qos_vol)
 
-            # Action 3: /follow_waypoints Action Goal Service (both rq/ and rt/ for compatibility)
+            # Action 3: /follow_waypoints Action Goal Service
             topic_fw_rq = Topic(self.dp, 'rq/follow_waypoints/_action/send_goalRequest', SendFollowWaypointsGoalRequest)
             self.writer_follow_waypoints = DataWriter(self.dp, topic_fw_rq, qos=qos_vol)
 
-            topic_fw_rt = Topic(self.dp, 'rt/follow_waypoints/_action/send_goal', SendFollowWaypointsGoalRequest)
-            self.writer_follow_waypoints_rt = DataWriter(self.dp, topic_fw_rt, qos=qos_vol)
+            # Action 4: /navigate_through_poses Action Goal Service
+            topic_tp_rq = Topic(self.dp, 'rq/navigate_through_poses/_action/send_goalRequest', SendNavigateThroughPosesGoalRequest)
+            self.writer_nav_through_poses = DataWriter(self.dp, topic_tp_rq, qos=qos_vol)
 
-            # Topic 4: /initialpose
+            # Topic 5: /initialpose
             topic_init = Topic(self.dp, 'rt/initialpose', PoseWithCovarianceStamped)
             self.writer_init = DataWriter(self.dp, topic_init, qos=qos_vol)
 
-            print(f"[DDS Publisher] Native DataWriters created for /goal_pose, /navigate_to_pose, /follow_waypoints, /initialpose on Domain {self.domain_id}")
+            print(f"[DDS Publisher] Native DataWriters created for /goal_pose, /navigate_to_pose, /follow_waypoints, /navigate_through_poses, /initialpose on Domain {self.domain_id}")
         except Exception as e:
             print(f"[DDS Publisher Error] {e}")
 
@@ -253,3 +266,39 @@ class DDSPublisher:
         if self.writer_follow_waypoints:
             self.writer_follow_waypoints.write(action_req)
         print(f"[DDS Publisher] Native Action Write /follow_waypoints ({frame_id}): {len(waypoints)} waypoints dispatched to Nav2 Action Server.")
+
+    def publish_nav_through_poses(self, waypoints: list, frame_id: str = "map"):
+        """
+        Publish multi-waypoint sequence directly to Nav2 /navigate_through_poses Action Server.
+        Nav2 smoothly passes through all waypoints without stopping, navigating to the final target pose.
+        """
+        if not self.writer_nav_through_poses:
+            print("[DDS Publisher Error] DataWriter for /navigate_through_poses not initialized")
+            return
+
+        now_sec = int(time.time())
+        now_nsec = int((time.time() - now_sec) * 1e9)
+
+        poses_list = []
+        for wp in waypoints:
+            q = yaw_to_quaternion(wp["yaw"])
+            ps = PoseStamped(
+                header=Header(stamp=Time(sec=now_sec, nanosec=now_nsec), frame_id=frame_id),
+                pose=Pose(
+                    position=Vector3(x=float(wp["x"]), y=float(wp["y"]), z=0.0),
+                    orientation=q
+                )
+            )
+            poses_list.append(ps)
+
+        u_bytes = list(uuid.uuid4().bytes)
+        action_req = SendNavigateThroughPosesGoalRequest(
+            goal_id=UUIDMsg(uuid=u_bytes),
+            goal=NavigateThroughPosesGoal(
+                poses=poses_list,
+                behavior_tree=""
+            )
+        )
+        if self.writer_nav_through_poses:
+            self.writer_nav_through_poses.write(action_req)
+        print(f"[DDS Publisher] Native Action Write /navigate_through_poses ({frame_id}): {len(waypoints)} waypoints dispatched to Nav2 Action Server.")
