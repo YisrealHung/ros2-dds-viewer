@@ -242,4 +242,6 @@ class DDSPublisher:
             goal=FollowWaypointsGoal(poses=poses_list)
         )
         self.writer_follow_waypoints.write(action_req)
+        time.sleep(0.05)
+        self.writer_follow_waypoints.write(action_req)
         print(f"[DDS Publisher] Native Action Write /follow_waypoints ({frame_id}): {len(waypoints)} waypoints dispatched to Nav2 Action Server.")
