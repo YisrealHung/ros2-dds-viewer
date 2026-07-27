@@ -663,12 +663,24 @@ class MainWindow(QMainWindow):
 
         if not is_completed:
             # Disable (grey out) all non-initial-pose buttons
+            grey_style = "background-color: #2b2e38; color: #5c6270; border: 1px solid #1f2229; font-weight: bold;"
             self.btn_mode_goal_pose.setEnabled(False)
+            self.btn_mode_goal_pose.setStyleSheet(grey_style)
+
             self.btn_mode_add_wpt.setEnabled(False)
+            self.btn_mode_add_wpt.setStyleSheet(grey_style)
+
             self.btn_cancel_nav.setEnabled(False)
+            self.btn_cancel_nav.setStyleSheet(grey_style)
+
             self.btn_clear_wpt.setEnabled(False)
+            self.btn_clear_wpt.setStyleSheet(grey_style)
+
             self.btn_start_wpt_following.setEnabled(False)
+            self.btn_start_wpt_following.setStyleSheet(grey_style)
+
             self.btn_start_through_poses.setEnabled(False)
+            self.btn_start_through_poses.setStyleSheet(grey_style)
 
             # Disable non-static-map layer checkboxes
             self.chk_footprint.setEnabled(False)
@@ -678,6 +690,7 @@ class MainWindow(QMainWindow):
 
             # Ensure only 2D Pose Estimate is enabled
             self.btn_mode_init_pose.setEnabled(True)
+            self.btn_mode_init_pose.setStyleSheet("background-color: #28a745; font-weight: bold;")
 
             self.lbl_nav_status.setText("🔒 [LOCKED] 請點擊 2D Pose Estimate 完成機器人初始定位")
             self.lbl_nav_status.setStyleSheet("""
@@ -685,14 +698,27 @@ class MainWindow(QMainWindow):
                 background-color: #382c15; color: #ffc107; border: 1px solid #ff9500;
             """)
         else:
-            # Unlock all buttons and layer checkboxes
+            # Unlock all buttons and restore vibrant original styles
             self.btn_mode_init_pose.setEnabled(True)
+            self.btn_mode_init_pose.setStyleSheet("background-color: #28a745; font-weight: bold;")
+
             self.btn_mode_goal_pose.setEnabled(True)
+            self.btn_mode_goal_pose.setStyleSheet("background-color: #ff9500; font-weight: bold;")
+
             self.btn_mode_add_wpt.setEnabled(True)
+            self.btn_mode_add_wpt.setStyleSheet("background-color: #17a2b8; font-weight: bold; padding: 6px;")
+
             self.btn_cancel_nav.setEnabled(True)
+            self.btn_cancel_nav.setStyleSheet("background-color: #dc3545; font-weight: bold; padding: 6px;")
+
             self.btn_clear_wpt.setEnabled(True)
+            self.btn_clear_wpt.setStyleSheet("background-color: #4a4e5a; padding: 6px;")
+
             self.btn_start_wpt_following.setEnabled(True)
+            self.btn_start_wpt_following.setStyleSheet("background-color: #8e44ad; font-size: 12px; font-weight: bold; padding: 8px;")
+
             self.btn_start_through_poses.setEnabled(True)
+            self.btn_start_through_poses.setStyleSheet("background-color: #00b894; font-size: 12px; font-weight: bold; padding: 8px;")
 
             self.chk_footprint.setEnabled(True)
             self.chk_global_costmap.setEnabled(True)
@@ -725,9 +751,11 @@ class MainWindow(QMainWindow):
             QGroupBox { font-weight: bold; border: 1px solid #292d38; border-radius: 6px; margin-top: 8px; padding-top: 10px; }
             QGroupBox::title { subcontrol-origin: margin; left: 10px; padding: 0 5px; color: #00d2ff; }
             QPushButton { background-color: #007acc; color: white; border-radius: 4px; padding: 6px 12px; font-weight: bold; }
+            QPushButton:disabled { background-color: #2b2e38; color: #5c6270; border: 1px solid #1f2229; }
             QPushButton:hover { background-color: #0098e6; }
             QPushButton:pressed { background-color: #005c99; }
             QPushButton:checked { background-color: #ff9500; }
+            QCheckBox:disabled { color: #5c6270; }
             QListWidget { background-color: #181a22; border: 1px solid #292d38; border-radius: 4px; }
             QSpinBox, QComboBox { background-color: #181a22; border: 1px solid #292d38; border-radius: 4px; padding: 3px; color: #00d2ff; font-weight: bold; }
             QCheckBox::indicator { width: 16px; height: 16px; }
