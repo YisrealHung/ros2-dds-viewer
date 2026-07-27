@@ -833,12 +833,12 @@ class MainWindow(QMainWindow):
 
         action_btn_row = QHBoxLayout()
         self.btn_start_wpt_following = QPushButton("🚩 Waypoint Following")
-        self.btn_start_wpt_following.setStyleSheet("background-color: #28a745; font-size: 12px; font-weight: bold; padding: 8px;")
+        self.btn_start_wpt_following.setStyleSheet("background-color: #8e44ad; font-size: 12px; font-weight: bold; padding: 8px;")  # Royal Violet
         self.btn_start_wpt_following.setToolTip("對應 RViz2 Start Waypoint Following (/follow_waypoints): 逐點停頓執行任務")
         self.btn_start_wpt_following.clicked.connect(self.start_waypoint_following)
 
         self.btn_start_through_poses = QPushButton("🚀 Nav Through Poses")
-        self.btn_start_through_poses.setStyleSheet("background-color: #17a2b8; font-size: 12px; font-weight: bold; padding: 8px;")
+        self.btn_start_through_poses.setStyleSheet("background-color: #00b894; font-size: 12px; font-weight: bold; padding: 8px;")  # Emerald Teal
         self.btn_start_through_poses.setToolTip("對應 RViz2 Start Nav Through Poses (/navigate_through_poses): 平滑過點不留停留")
         self.btn_start_through_poses.clicked.connect(self.start_nav_through_poses)
 
