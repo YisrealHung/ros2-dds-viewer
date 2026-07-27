@@ -896,13 +896,15 @@ class MainWindow(QMainWindow):
         self.log_widget.scrollToBottom()
 
     def _unlock_nav_ui(self):
-        """Re-enable Add-Waypoint button and reset start button state."""
+        """Re-enable interaction tools and reset start button state."""
         self.btn_start_wpt_following.setText("🚩 Waypoint Following")
         self.btn_start_wpt_following.setEnabled(True)
         self.btn_start_through_poses.setText("🚀 Nav Through Poses")
         self.btn_start_through_poses.setEnabled(True)
+        self.btn_mode_init_pose.setEnabled(True)
+        self.btn_mode_goal_pose.setEnabled(True)
         self.btn_mode_add_wpt.setEnabled(True)
-        self.btn_mode_add_wpt.setStyleSheet("background-color: #17a2b8;")
+        self.set_interaction_mode(InteractionMode.NONE)
 
     def update_status_badge(self, status_code: int, status_str: str, source_topic: str = ""):
         """
@@ -1073,10 +1075,13 @@ class MainWindow(QMainWindow):
 
         n = len(self.viewport.waypoints)
         self._last_status_code = -1
+        self.set_interaction_mode(InteractionMode.NONE)
 
         self.btn_start_wpt_following.setText(f"⏳ 巡航中 ({n}個點)")
         self.btn_start_wpt_following.setEnabled(False)
         self.btn_start_through_poses.setEnabled(False)
+        self.btn_mode_init_pose.setEnabled(False)
+        self.btn_mode_goal_pose.setEnabled(False)
         self.btn_mode_add_wpt.setEnabled(False)
 
         self.dds_pub.publish_follow_waypoints(
@@ -1096,10 +1101,13 @@ class MainWindow(QMainWindow):
 
         n = len(self.viewport.waypoints)
         self._last_status_code = -1
+        self.set_interaction_mode(InteractionMode.NONE)
 
         self.btn_start_through_poses.setText(f"⏳ 平滑過點中 ({n}個點)")
         self.btn_start_wpt_following.setEnabled(False)
         self.btn_start_through_poses.setEnabled(False)
+        self.btn_mode_init_pose.setEnabled(False)
+        self.btn_mode_goal_pose.setEnabled(False)
         self.btn_mode_add_wpt.setEnabled(False)
 
         self.dds_pub.publish_nav_through_poses(
