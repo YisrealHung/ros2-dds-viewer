@@ -791,21 +791,21 @@ class MainWindow(QMainWindow):
 
         self.btn_mode_init_pose = QPushButton("📍 2D Pose Estimate (/initialpose)")
         self.btn_mode_init_pose.setCheckable(True)
-        self.btn_mode_init_pose.setStyleSheet("background-color: #28a745;")
+        self.btn_mode_init_pose.setStyleSheet("background-color: #28a745; font-weight: bold;")
         self.btn_mode_init_pose.clicked.connect(lambda: self.set_interaction_mode(InteractionMode.INITIAL_POSE))
         nav_tools_layout.addWidget(self.btn_mode_init_pose)
 
         self.btn_mode_goal_pose = QPushButton("🎯 Nav2 Goal (/goal_pose)")
         self.btn_mode_goal_pose.setCheckable(True)
-        self.btn_mode_goal_pose.setStyleSheet("background-color: #dc3545;")
+        self.btn_mode_goal_pose.setStyleSheet("background-color: #ff9500; font-weight: bold;")  # Orange as requested!
         self.btn_mode_goal_pose.clicked.connect(lambda: self.set_interaction_mode(InteractionMode.GOAL_POSE))
         nav_tools_layout.addWidget(self.btn_mode_goal_pose)
 
-        self.btn_mode_add_wpt = QPushButton("➕ Add Waypoint")
-        self.btn_mode_add_wpt.setCheckable(True)
-        self.btn_mode_add_wpt.setStyleSheet("background-color: #17a2b8;")
-        self.btn_mode_add_wpt.clicked.connect(lambda: self.set_interaction_mode(InteractionMode.ADD_WAYPOINT))
-        nav_tools_layout.addWidget(self.btn_mode_add_wpt)
+        btn_cancel_nav = QPushButton("🛑 Cancel Nav (終止導航)")
+        btn_cancel_nav.setStyleSheet("background-color: #dc3545; font-weight: bold; padding: 6px;")
+        btn_cancel_nav.setToolTip("即刻發送 Cancel Goal 請求終止機器人導航任務")
+        btn_cancel_nav.clicked.connect(self.cancel_navigation_task)
+        nav_tools_layout.addWidget(btn_cancel_nav)
 
         sidebar_layout.addWidget(nav_tools_box)
 
@@ -814,20 +814,20 @@ class MainWindow(QMainWindow):
         wpt_layout = QVBoxLayout(wpt_box)
 
         self.wpt_list_widget = QListWidget()
-        self.wpt_list_widget.setMaximumHeight(125)  # Increased from 90 to 125 for better visibility
+        self.wpt_list_widget.setMaximumHeight(125)
         wpt_layout.addWidget(self.wpt_list_widget)
 
         wpt_btn_row = QHBoxLayout()
-        btn_cancel_nav = QPushButton("🛑 Cancel Nav")
-        btn_cancel_nav.setStyleSheet("background-color: #dc3545; font-weight: bold; padding: 6px;")
-        btn_cancel_nav.setToolTip("即刻發送 Cancel Goal 請求終止機器人導航任務")
-        btn_cancel_nav.clicked.connect(self.cancel_navigation_task)
+        self.btn_mode_add_wpt = QPushButton("➕ Add Waypoint")
+        self.btn_mode_add_wpt.setCheckable(True)
+        self.btn_mode_add_wpt.setStyleSheet("background-color: #17a2b8; font-weight: bold; padding: 6px;")
+        self.btn_mode_add_wpt.clicked.connect(lambda: self.set_interaction_mode(InteractionMode.ADD_WAYPOINT))
 
         btn_clear_wpt = QPushButton("🧹 Clear All Wpts")
         btn_clear_wpt.setStyleSheet("background-color: #4a4e5a; padding: 6px;")
         btn_clear_wpt.clicked.connect(self.clear_all_waypoints)
 
-        wpt_btn_row.addWidget(btn_cancel_nav)
+        wpt_btn_row.addWidget(self.btn_mode_add_wpt)
         wpt_btn_row.addWidget(btn_clear_wpt)
         wpt_layout.addLayout(wpt_btn_row)
 
