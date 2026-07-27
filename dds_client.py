@@ -89,6 +89,18 @@ class Pose(IdlStruct, typename='geometry_msgs::msg::dds_::Pose_'):
     orientation: Quaternion
 
 @dataclass
+class PoseWithCovariance(IdlStruct, typename='geometry_msgs::msg::dds_::PoseWithCovariance_'):
+    pose: Pose
+    covariance: sequence[float64]
+
+@dataclass
+class PoseWithCovarianceStamped(IdlStruct, typename='geometry_msgs::msg::dds_::PoseWithCovarianceStamped_'):
+    header: Header
+    pose: PoseWithCovariance
+
+
+
+@dataclass
 class PoseStamped(IdlStruct, typename='geometry_msgs::msg::dds_::PoseStamped_'):
     header: Header
     pose: Pose
@@ -235,6 +247,9 @@ class DDSListenerThread(threading.Thread):
             topic_status_fw = Topic(dp, 'rt/follow_waypoints/_action/status', GoalStatusArray)
             reader_status_fw = DataReader(dp, topic_status_fw, qos=qos_scan)
 
+            topic_amcl = Topic(dp, 'rt/amcl_pose', PoseWithCovarianceStamped)
+            reader_amcl = DataReader(dp, topic_amcl, qos=qos_scan)
+
             topic_tf = Topic(dp, 'rt/tf', TFMessage)
             reader_tf = DataReader(dp, topic_tf, qos=qos_tf)
 
@@ -244,6 +259,7 @@ class DDSListenerThread(threading.Thread):
             readers = [
                 ("/scan", reader_scan, "sensor_msgs/msg/LaserScan"),
                 ("/map", reader_map, "nav_msgs/msg/OccupancyGrid"),
+                ("/amcl_pose", reader_amcl, "geometry_msgs/msg/PoseWithCovarianceStamped"),
                 ("/global_costmap/costmap", reader_gcost1, "nav_msgs/msg/OccupancyGrid"),
                 ("/global_costmap/costmap_raw", reader_gcost2, "nav_msgs/msg/OccupancyGrid"),
                 ("/local_costmap/costmap", reader_lcost1, "nav_msgs/msg/OccupancyGrid"),
@@ -296,6 +312,21 @@ class DDSListenerThread(threading.Thread):
                 tinfo["hz"] = 0.9 * tinfo["hz"] + 0.1 * (1.0 / dt) if tinfo["hz"] > 0 else 1.0 / dt
             tinfo["last_seen"] = now
             return
+
+        elif topic_name == "/amcl_pose":
+            pos = sample.pose.pose.position
+            ori = sample.pose.pose.orientation
+            # Convert quaternion to yaw angle
+            siny_cosp = 2.0 * (ori.w * ori.z + ori.x * ori.y)
+            cosy_cosp = 1.0 - 2.0 * (ori.y * ori.y + ori.z * ori.z)
+            yaw = math.atan2(siny_cosp, cosy_cosp)
+            parsed_msg = {
+                "type": msg_type,
+                "x": float(pos.x),
+                "y": float(pos.y),
+                "yaw": float(yaw),
+                "frame_id": sample.header.frame_id
+            }
 
         elif topic_name == "/navigate_to_pose/_action/status":
             if sample.status_list and len(sample.status_list) > 0:

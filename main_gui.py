@@ -645,14 +645,33 @@ class MainWindow(QMainWindow):
         self.current_wpt_index = -1
         self.map_auto_fitted = False
 
-        # ── FollowWaypoints State (Server-managed Multi-Point Nav) ───────────
-        self._fw_task_running = False   # True while FollowWaypoints task is active on Nav2
+        # ── Localization & Navigation State ─────────────────────────────────
         self._last_status_code = -1     # Dedup guard to avoid spamming same status in log
+        self.amcl_pose_received = False # True once /amcl_pose is received from robot
         # ─────────────────────────────────────────────────────────────────────
 
         self.setup_ui()
         self.setup_timer()
         self.toggle_dds_listener()
+
+        # Start 8s check: if no /amcl_pose is received, prompt user to click 2D Pose Estimate
+        self.amcl_check_timer = QTimer(self)
+        self.amcl_check_timer.setSingleShot(True)
+        self.amcl_check_timer.timeout.connect(self._on_amcl_pose_check_timeout)
+        self.amcl_check_timer.start(8000)
+
+    def _on_amcl_pose_check_timeout(self):
+        """Prompt operator if /amcl_pose was not received automatically after 8 seconds."""
+        if not self.amcl_pose_received and not getattr(self.viewport, 'user_initial_pose_set', False):
+            self.lbl_nav_status.setText("[UNLOCALIZED] 📍 未讀取到 /amcl_pose，請點擊 2D Pose Estimate 手動設定")
+            self.lbl_nav_status.setStyleSheet("""
+                font-size: 12px; font-weight: bold; padding: 6px; border-radius: 4px;
+                background-color: #382c15; color: #ffc107; border: 1px solid #ff9500;
+            """)
+            self.add_log_message(
+                "💡 [提示] 未偵測到 /amcl_pose 數據。請操作員點擊「📍 2D Pose Estimate」在地圖畫出機器人初始位置。",
+                "#ffb030"
+            )
 
     def setup_ui(self):
         self.setStyleSheet("""
@@ -695,11 +714,11 @@ class MainWindow(QMainWindow):
         status_box = QGroupBox("Nav2 Real-Time Status (導航狀態)")
         status_box_layout = QVBoxLayout(status_box)
 
-        self.lbl_nav_status = QLabel("[UNLOCALIZED] 📍 請點擊 2D Pose Estimate 在地圖畫出初始位置")
+        self.lbl_nav_status = QLabel("⏳ [SEARCHING] 正在搜尋 /amcl_pose 機器人定位...")
         self.lbl_nav_status.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.lbl_nav_status.setStyleSheet("""
             font-size: 12px; font-weight: bold; padding: 6px; border-radius: 4px;
-            background-color: #382c15; color: #ffc107; border: 1px solid #ff9500;
+            background-color: #17354a; color: #00d2ff; border: 1px solid #17a2b8;
         """)
         status_box_layout.addWidget(self.lbl_nav_status)
         sidebar_layout.addWidget(status_box)
@@ -1099,7 +1118,22 @@ class MainWindow(QMainWindow):
             self.add_log_message(f"▶ 啟動 DDS 監聽服務 (Domain {domain_id})", "#40ff70")
 
     def on_dds_message_received(self, topic_name: str, msg: dict):
-        if topic_name in ("/navigate_to_pose/_action/status", "/follow_waypoints/_action/status"):
+        if topic_name == "/amcl_pose":
+            if not self.amcl_pose_received:
+                self.amcl_pose_received = True
+                self.viewport.user_initial_pose_set = True
+                self.lbl_nav_status.setText("📍 [LOCALIZED] 已自動接收 /amcl_pose 機器人定位！")
+                self.lbl_nav_status.setStyleSheet("""
+                    font-size: 13px; font-weight: bold; padding: 6px; border-radius: 4px;
+                    background-color: #1c3b22; color: #40ff70; border: 1px solid #28a745;
+                """)
+                deg = math.degrees(msg.get("yaw", 0.0))
+                self.add_log_message(
+                    f"📍 [AMCL] 自動讀取機器人定位: ({msg['x']:.2f}, {msg['y']:.2f}, {deg:.1f}°)，已完成初始設定！",
+                    "#40ff70"
+                )
+
+        elif topic_name in ("/navigate_to_pose/_action/status", "/follow_waypoints/_action/status"):
             code = msg.get("status_code", 0)
             status_str = msg.get("status_str", "UNKNOWN")
             self.update_status_badge(code, status_str, topic_name)
