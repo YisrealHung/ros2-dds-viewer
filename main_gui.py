@@ -1092,6 +1092,7 @@ class MainWindow(QMainWindow):
             return
         wpt = self.viewport.waypoints[self.current_wpt_index]
         n = len(self.viewport.waypoints)
+        self._last_status_code = -1  # Reset status dedup guard for new goal!
         self.btn_start_multi_nav.setText(f"⏳ 巡航中... W{self.current_wpt_index+1}/{n}")
         self.dds_pub.publish_goal_pose(wpt["x"], wpt["y"], wpt["yaw"], frame_id=self.viewport.fixed_frame)
         self.add_log_message(
