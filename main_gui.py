@@ -1178,11 +1178,10 @@ class MainWindow(QMainWindow):
         if topic_name == "/amcl_pose":
             if not self.amcl_pose_received:
                 self.amcl_pose_received = True
-                self._update_initial_localization_lock(True)
                 deg = math.degrees(msg.get("yaw", 0.0))
                 self.add_log_message(
-                    f"📍 [AMCL] 自動讀取機器人定位: ({msg['x']:.2f}, {msg['y']:.2f}, {deg:.1f}°)，已完成初始設定並解鎖功能！",
-                    "#40ff70"
+                    f"📍 [AMCL] 背景偵測到 AMCL 姿態: ({msg['x']:.2f}, {msg['y']:.2f}, {deg:.1f}°)。請點擊 2D Pose Estimate 確認初始位置以解鎖介面。",
+                    "#a0a8b8"
                 )
 
         elif topic_name in ("/navigate_to_pose/_action/status", "/follow_waypoints/_action/status"):
