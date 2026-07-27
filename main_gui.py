@@ -540,12 +540,6 @@ class Viewport3D(QWidget):
         painter.setBrush(QBrush(QColor(155, 206, 193, 60)))
         painter.drawPolygon(poly)
 
-        # Highlight footprint vertices with soft pastel dots
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QBrush(QColor(255, 235, 211, 255)))
-        for x, y in zip(sx, sy):
-            painter.drawEllipse(QPointF(x, y), 3.5, 3.5)
-
     def draw_nav_path(self, painter: QPainter, w: float, h: float, z_offset: float = 0.035):
         pts = self.nav_path_points.copy()
         if len(pts) == 0:
