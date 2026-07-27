@@ -819,6 +819,20 @@ class MainWindow(QMainWindow):
         wpt_box = QGroupBox("Nav2 Waypoint Queue (多點導航)")
         wpt_layout = QVBoxLayout(wpt_box)
 
+        # — Navigation Mode Selector —
+        mode_row = QHBoxLayout()
+        mode_row.addWidget(QLabel("導航模式:"))
+        self.combo_nav_mode = QComboBox()
+        self.combo_nav_mode.addItem("🚩 FollowWaypoints (伺服器端, 離線續跑)")
+        self.combo_nav_mode.addItem("🎯 NavigateToPose (客戶端逐點, 通用)")
+        self.combo_nav_mode.setCurrentIndex(0)  # Restored FollowWaypoints as requested
+        self.combo_nav_mode.setToolTip(
+            "FollowWaypoints: 伺服器端管理序列，關視窗不中斷 (需 nav2_waypoint_follower 節點)\n"
+            "NavigateToPose: 客戶端逐點發送，相容所有標準 Nav2 設定"
+        )
+        mode_row.addWidget(self.combo_nav_mode)
+        wpt_layout.addLayout(mode_row)
+
         self.wpt_list_widget = QListWidget()
         self.wpt_list_widget.setMaximumHeight(90)
         wpt_layout.addWidget(self.wpt_list_widget)
@@ -1059,6 +1073,7 @@ class MainWindow(QMainWindow):
     def clear_all_waypoints(self):
         self.viewport.waypoints.clear()
         self.update_waypoint_list_ui()
+        self._fw_task_running = False
         self._nav_running = False
         self.current_wpt_index = -1
         self._unlock_nav_ui()
@@ -1067,25 +1082,68 @@ class MainWindow(QMainWindow):
 
     def start_multi_point_nav(self):
         """
-        Start multi-waypoint sequential navigation task via Nav2 /goal_pose.
-        Automatically dispatches waypoints one after another as each point succeeds.
-        100% compatible with all Nav2 setups (same mechanism as RViz2 2D Nav Goal).
+        Start multi-waypoint navigation task.
+        Mode 0: FollowWaypoints (Server-managed, RViz2 identical, safe if GUI closes)
+        Mode 1: NavigateToPose (Client-managed step-by-step, 100% compatible with all Nav2 setups)
         """
         if len(self.viewport.waypoints) == 0:
             QMessageBox.warning(self, "No Waypoints", "Please add at least 1 Waypoint on the map first!")
             return
 
+        use_fw = (self.combo_nav_mode.currentIndex() == 0)
         n = len(self.viewport.waypoints)
-        self._nav_running = True
-        self._last_status_code = -1
-        self.current_wpt_index = 0
 
-        self.btn_start_multi_nav.setText(f"⏳ 巡航中... W1/{n}")
-        self.btn_start_multi_nav.setStyleSheet("background-color: #ff9500; font-size: 14px; padding: 8px;")
-        self.btn_mode_add_wpt.setEnabled(False)
+        if use_fw:
+            # Mode 0: FollowWaypoints Server Mode
+            self._fw_task_running = True
+            self._nav_running = False
+            self._last_status_code = -1
 
-        self.add_log_message(f"🚀 啟動 Nav2 多點巡航 (總計 {n} 個目標點)", "#40ff70")
-        self.dispatch_current_waypoint()
+            self.btn_start_multi_nav.setText(f"⏳ 巡航中... (FW {n} 個點)")
+            self.btn_start_multi_nav.setStyleSheet("background-color: #ff9500; font-size: 14px; padding: 8px;")
+            self.btn_mode_add_wpt.setEnabled(False)
+
+            self.dds_pub.publish_follow_waypoints(
+                self.viewport.waypoints,
+                frame_id=self.viewport.fixed_frame
+            )
+            self.add_log_message(f"🚀 已發送 {n} 個 Waypoint 至 Nav2 /follow_waypoints 伺服器", "#40ff70")
+            self.add_log_message("💡 伺服器端管理巡航序列，關閉此視窗不會中斷機器人任務", "#ffb030")
+
+            # 5-second response timeout check
+            self._fw_timeout_timer = QTimer(self)
+            self._fw_timeout_timer.setSingleShot(True)
+            self._fw_timeout_timer.timeout.connect(self._on_fw_timeout)
+            self._fw_timeout_timer.start(5000)
+
+        else:
+            # Mode 1: NavigateToPose Client Sequential Mode
+            self._nav_running = True
+            self._fw_task_running = False
+            self._last_status_code = -1
+            self.current_wpt_index = 0
+
+            self.btn_start_multi_nav.setText(f"⏳ 巡航中... W1/{n}")
+            self.btn_start_multi_nav.setStyleSheet("background-color: #ff9500; font-size: 14px; padding: 8px;")
+            self.btn_mode_add_wpt.setEnabled(False)
+
+            self.add_log_message(f"🚀 啟動 NavigateToPose 逐點巡航 (共 {n} 個目標點)", "#40ff70")
+            self.dispatch_current_waypoint()
+
+    def _on_fw_timeout(self):
+        """Triggered if no ACCEPTED status was received from /follow_waypoints after 5s."""
+        if getattr(self, '_fw_task_running', False) and self._last_status_code == -1:
+            self._fw_task_running = False
+            self._unlock_nav_ui()
+            self.add_log_message(
+                "⚠️ [伺服器未回應] 機器人端的 /follow_waypoints 伺服器未回應！",
+                "#ff5560"
+            )
+            self.combo_nav_mode.setCurrentIndex(1)
+            self.add_log_message(
+                "🔄 已為您自動切換至 [NavigateToPose (客戶端逐點)] 模式，請再次點擊 Start！",
+                "#ffb030"
+            )
 
     def dispatch_current_waypoint(self):
         if not self._nav_running or self.current_wpt_index >= len(self.viewport.waypoints):
