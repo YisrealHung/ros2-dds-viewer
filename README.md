@@ -3,10 +3,9 @@
 ![License: GPLv3](https://img.shields.io/badge/License-GPLv3-blue.svg)
 ![Python](https://img.shields.io/badge/Python-3.10%2B-brightgreen.svg)
 ![Platform](https://img.shields.io/badge/Platform-Windows%20Native-0078D6.svg)
-![DDS](https://img.shields.io/badge/DDS-Eclipse%20CycloneDDS-orange.svg)
 ![UI](https://img.shields.io/badge/UI-PyQt6-blue.svg)
 
-全 Windows 原生免安裝 ROS 2 (Standalone Python CycloneDDS) 之高顏值 3D 地圖視覺化與 Nav2 多點導航控制系統。
+全 Windows 原生免安裝 ROS 2 3D 地圖視覺化與 Nav2 多點導航控制系統。
 
 ---
 
