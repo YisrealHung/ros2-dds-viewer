@@ -6,10 +6,11 @@ echo   ROS 2 DDS Viewer - One-Click Portable EXE Build Script
 echo ============================================================
 echo.
 
-echo 1. Activating Conda Environment (ros2_dds)...
-call conda activate ros2_dds
+echo 1. Detecting Python Environment...
+call conda activate ros2_dds >nul 2>&1
+python --version
 if errorlevel 1 (
-    echo [ERROR] Failed to activate conda environment 'ros2_dds'!
+    echo [ERROR] Python was not found! Please run inside your active Python/Conda environment.
     pause
     exit /b 1
 )
