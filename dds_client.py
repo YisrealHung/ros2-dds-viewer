@@ -22,9 +22,14 @@ from typing import Callable, Dict, Optional
 
 from tf_tree import TFTree
 
-XML_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "cyclonedds.xml")
+if getattr(sys, 'frozen', False):
+    BASE_DIR = os.path.dirname(sys.executable)
+else:
+    BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+
+XML_PATH = os.path.join(BASE_DIR, "cyclonedds.xml")
 if not os.path.exists(XML_PATH):
-    with open(XML_PATH, "w") as f:
+    with open(XML_PATH, "w", encoding="utf-8") as f:
         f.write("""<CycloneDDS xmlns="https://cdds.io/config">
   <Domain id="any">
     <General>
