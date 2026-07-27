@@ -23,16 +23,26 @@
   - **`🎯 Nav2 Goal` (`/goal_pose` & `/navigate_to_pose`)**：單點目標姿態下達與即時取消。
 - 🛡️ **開路自動檢查與開通 Windows 防火牆**：
   軟體啟動時自動靜默檢查並開通 DDS UDP Port (`7400-7600`)，無須手動設定防火牆。
-- 📦 **一鍵打包綠色獨立 `.exe` 發布**：
-  提供 `build_exe.bat` 一鍵打包腳本，自動將 PyQt6 與 CycloneDDS 的 C Native DLL 完整內嵌，打包好的 `.exe` 可拷貝至任何未安裝 Python / ROS 2 的空白 Windows 電腦即開即用！
+- 📦 **免安裝綠色軟體 (Standalone Executable)**：
+  直接下載雙擊 `dist\ROS2_DDS_Viewer\ROS2_DDS_Viewer.exe` 即可開箱即用，無需安裝 Python、ROS 2 或任何開發環境。
 - 🌐 **跨 DDS 廠商 100% 通用**：
   採用外置通用配置文件 `dds_config.xml`，不論實體機器人端使用的是 **FastDDS** 還是 **CycloneDDS**，皆能無縫雙向連線！
 
 ---
 
-## 🛠️ 快速開始 (Quick Start)
+## 🚀 使用方法 (Usage Guide)
 
-### 方式 A：原始碼執行 (Source Code)
+### 1. 直接下載雙擊執行 (免安裝環境)
+
+1. 下載本專案中的 `dist\ROS2_DDS_Viewer\` 資料夾。
+2. 雙擊裡面的 **`ROS2_DDS_Viewer.exe`** 即可直接運行軟體！
+3. （可選）同級目錄下的 `dds_config.xml` 為通用配置文件，如遇特殊多網卡環境可以記事本打開編輯 IP。
+
+---
+
+### 2. 開發者原始碼執行 (Source Code Development)
+
+若您欲二次開發或直接執行 Python 原始碼：
 
 1. **安裝依賴套件**：
    ```bash
@@ -43,15 +53,6 @@
    ```bash
    python main_gui.py
    ```
-
----
-
-### 方式 B：一鍵打包獨立 `.exe` 部署包 (Portable EXE)
-
-1. **執行打包腳本**：
-   雙擊專案根目錄下的 **`build_exe.bat`**。
-2. **發布與使用**：
-   腳本會自動完成編譯並生成 `dist\ROS2_DDS_Viewer\` 發布資料夾。將整個資料夾壓縮發給任何空白 Windows 電腦，使用者雙擊 **`ROS2_DDS_Viewer.exe`** 即可直接使用！
 
 ---
 
@@ -79,5 +80,5 @@
 
 ---
 
-*Developed with ❤️ for ROS 2 Robotics Community.*
+*Developed with ❤️ by **Gemini 3.6 Flash** for ROS 2 Robotics Community.*
 
