@@ -507,19 +507,23 @@ class Viewport3D(QWidget):
             painter.drawEllipse(QPointF(x, y), self.point_size, self.point_size)
 
     def draw_footprint(self, painter: QPainter, w: float, h: float, z_offset: float = 0.038):
-        pts = self.footprint_points.copy() if len(self.footprint_points) >= 3 else None
+        has_real_fp = (self.footprint_points is not None and len(self.footprint_points) >= 3)
         
-        # Fallback: If physical robot topic /footprint is empty, draw standard 0.44m x 0.36m chassis box
-        if pts is None or len(pts) < 3:
+        if has_real_fp:
+            pts = self.footprint_points.copy()
+            src_frame = self.footprint_frame_id
+        else:
+            # Fallback: Draw standard 0.44m x 0.36m chassis box in base_link frame
             pts = np.array([
                 [-0.22, -0.18, 0.0],
                 [ 0.22, -0.18, 0.0],
                 [ 0.22,  0.18, 0.0],
                 [-0.22,  0.18, 0.0]
             ], dtype=np.float32)
+            src_frame = "base_link"
 
         if self.tf_tree:
-            pts = self.tf_tree.transform_points(pts, target_frame=self.fixed_frame, source_frame=self.footprint_frame_id)
+            pts = self.tf_tree.transform_points(pts, target_frame=self.fixed_frame, source_frame=src_frame)
 
         pts[:, 2] += z_offset
 
@@ -531,16 +535,16 @@ class Viewport3D(QWidget):
         for x, y in zip(sx, sy):
             poly.append(QPointF(x, y))
 
-        # Render translucent filled footprint polygon with a vibrant outline
-        painter.setPen(QPen(QColor(0, 230, 255, 240), 2.5, Qt.PenStyle.SolidLine))
-        painter.setBrush(QBrush(QColor(0, 210, 255, 55)))
+        # Render translucent filled footprint polygon with a vibrant pastel teal outline
+        painter.setPen(QPen(QColor(155, 206, 193, 240), 2.5, Qt.PenStyle.SolidLine))
+        painter.setBrush(QBrush(QColor(155, 206, 193, 60)))
         painter.drawPolygon(poly)
 
-        # Highlight footprint vertices
+        # Highlight footprint vertices with soft pastel dots
         painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QBrush(QColor(255, 220, 30, 255)))
+        painter.setBrush(QBrush(QColor(255, 235, 211, 255)))
         for x, y in zip(sx, sy):
-            painter.drawEllipse(QPointF(x, y), 3, 3)
+            painter.drawEllipse(QPointF(x, y), 3.5, 3.5)
 
     def draw_nav_path(self, painter: QPainter, w: float, h: float, z_offset: float = 0.035):
         pts = self.nav_path_points.copy()
