@@ -332,9 +332,8 @@ class Viewport3D(QWidget):
 
         w, h = float(self.width()), float(self.height())
 
-        # Localization check: Require BOTH user initial pose trigger OR valid map->odom TF chain!
-        has_tf_loc = self.tf_tree.has_localization() if self.tf_tree else False
-        is_localized = self.user_initial_pose_set or has_tf_loc
+        # STRICT OPERATOR LOCALIZATION: Strictly require user manual 2D pose input before unlocking extra layers!
+        is_localized = self.user_initial_pose_set
 
         # Background
         bg_grad = QLinearGradient(0, 0, 0, h)
