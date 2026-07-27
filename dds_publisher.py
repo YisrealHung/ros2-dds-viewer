@@ -1,0 +1,197 @@
+"""
+Native DDS RTPS Publisher for outgoing ROS 2 topics & Nav2 Actions over LAN.
+Publishes Initial Pose (/initialpose) for AMCL, Nav2 Topic (/goal_pose), and Nav2 Action (/navigate_to_pose)
+using native CycloneDDS C Engine DataWriters.
+"""
+
+import os
+import sys
+import math
+import time
+import uuid
+from dataclasses import dataclass
+from typing import Optional
+
+XML_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "cyclonedds.xml")
+if not os.path.exists(XML_PATH):
+    with open(XML_PATH, "w") as f:
+        f.write("""<CycloneDDS xmlns="https://cdds.io/config">
+  <Domain id="any">
+    <General>
+      <AllowMulticast>true</AllowMulticast>
+    </General>
+  </Domain>
+</CycloneDDS>""")
+
+os.environ["CYCLONEDDS_URI"] = XML_PATH
+
+import cyclonedds
+from cyclonedds.domain import DomainParticipant
+from cyclonedds.topic import Topic
+from cyclonedds.pub import DataWriter
+from cyclonedds.idl import IdlStruct
+from cyclonedds.idl.types import sequence, float32, float64, uint32, int32, uint8
+from cyclonedds.qos import Qos, Policy
+
+# ================= ROS 2 IDL Message & Action Struct Definitions =================
+
+@dataclass
+class Time(IdlStruct, typename='std_msgs::msg::dds_::Time_'):
+    sec: int32
+    nanosec: uint32
+
+@dataclass
+class Header(IdlStruct, typename='std_msgs::msg::dds_::Header_'):
+    stamp: Time
+    frame_id: str
+
+@dataclass
+class Vector3(IdlStruct, typename='geometry_msgs::msg::dds_::Vector3_'):
+    x: float64
+    y: float64
+    z: float64
+
+@dataclass
+class Quaternion(IdlStruct, typename='geometry_msgs::msg::dds_::Quaternion_'):
+    x: float64
+    y: float64
+    z: float64
+    w: float64
+
+@dataclass
+class Pose(IdlStruct, typename='geometry_msgs::msg::dds_::Pose_'):
+    position: Vector3
+    orientation: Quaternion
+
+@dataclass
+class PoseStamped(IdlStruct, typename='geometry_msgs::msg::dds_::PoseStamped_'):
+    header: Header
+    pose: Pose
+
+@dataclass
+class PoseWithCovariance(IdlStruct, typename='geometry_msgs::msg::dds_::PoseWithCovariance_'):
+    pose: Pose
+    covariance: sequence[float64]
+
+@dataclass
+class PoseWithCovarianceStamped(IdlStruct, typename='geometry_msgs::msg::dds_::PoseWithCovarianceStamped_'):
+    header: Header
+    pose: PoseWithCovariance
+
+# Nav2 Action Structs (NavigateToPose)
+@dataclass
+class UUIDMsg(IdlStruct, typename='unique_identifier_msgs::msg::dds_::UUID_'):
+    uuid: sequence[uint8]
+
+@dataclass
+class NavigateToPoseGoal(IdlStruct, typename='nav2_msgs::action::dds_::NavigateToPose_Goal_'):
+    pose: PoseStamped
+    behavior_tree: str
+
+@dataclass
+class SendGoalRequest(IdlStruct, typename='nav2_msgs::action::dds_::NavigateToPose_SendGoal_Request_'):
+    goal_id: UUIDMsg
+    goal: NavigateToPoseGoal
+
+
+def yaw_to_quaternion(yaw: float) -> Quaternion:
+    half = yaw * 0.5
+    return Quaternion(x=0.0, y=0.0, z=math.sin(half), w=math.cos(half))
+
+
+class DDSPublisher:
+    def __init__(self, domain_id: int = 0):
+        self.domain_id = domain_id
+        self.dp: Optional[DomainParticipant] = None
+        self.writer_goal: Optional[DataWriter] = None
+        self.writer_action: Optional[DataWriter] = None
+        self.writer_init: Optional[DataWriter] = None
+        self._init_publisher()
+
+    def _init_publisher(self):
+        try:
+            self.dp = DomainParticipant(self.domain_id)
+
+            qos_vol = Qos(
+                Policy.Reliability.Reliable(max_blocking_time=100000000),
+                Policy.Durability.Volatile
+            )
+
+            # Topic 1: /goal_pose
+            topic_goal = Topic(self.dp, 'rt/goal_pose', PoseStamped)
+            self.writer_goal = DataWriter(self.dp, topic_goal, qos=qos_vol)
+
+            # Action 2: /navigate_to_pose Action Goal
+            topic_action = Topic(self.dp, 'rt/navigate_to_pose/_action/send_goal', SendGoalRequest)
+            self.writer_action = DataWriter(self.dp, topic_action, qos=qos_vol)
+
+            # Topic 3: /initialpose
+            topic_init = Topic(self.dp, 'rt/initialpose', PoseWithCovarianceStamped)
+            self.writer_init = DataWriter(self.dp, topic_init, qos=qos_vol)
+
+            print(f"[DDS Publisher] Native DataWriters created for /goal_pose, /navigate_to_pose action, and /initialpose on Domain {self.domain_id}")
+        except Exception as e:
+            print(f"[DDS Publisher Error] {e}")
+
+    def publish_initial_pose(self, x: float, y: float, yaw: float, frame_id: str = "map"):
+        """Publish /initialpose (PoseWithCovarianceStamped) to AMCL localization."""
+        if not self.writer_init:
+            print("[DDS Publisher Error] DataWriter for /initialpose not initialized")
+            return
+
+        now_sec = int(time.time())
+        now_nsec = int((time.time() - now_sec) * 1e9)
+        q = yaw_to_quaternion(yaw)
+
+        cov = [0.0] * 36
+        cov[0] = 0.25      # X covariance
+        cov[7] = 0.25      # Y covariance
+        cov[35] = 0.068    # Yaw covariance
+
+        msg = PoseWithCovarianceStamped(
+            header=Header(stamp=Time(sec=now_sec, nanosec=now_nsec), frame_id=frame_id),
+            pose=PoseWithCovariance(
+                pose=Pose(
+                    position=Vector3(x=float(x), y=float(y), z=0.0),
+                    orientation=q
+                ),
+                covariance=cov
+            )
+        )
+        self.writer_init.write(msg)
+        print(f"[DDS Publisher] Native Write /initialpose ({frame_id}): x={x:.2f}, y={y:.2f}, yaw={math.degrees(yaw):.1f}°")
+
+    def publish_goal_pose(self, x: float, y: float, yaw: float, frame_id: str = "map"):
+        """
+        Publish BOTH to /goal_pose topic AND Nav2 /navigate_to_pose Action!
+        Triggers Nav2 Single Goal navigation pipeline.
+        """
+        now_sec = int(time.time())
+        now_nsec = int((time.time() - now_sec) * 1e9)
+        q = yaw_to_quaternion(yaw)
+
+        pose_stamped = PoseStamped(
+            header=Header(stamp=Time(sec=now_sec, nanosec=now_nsec), frame_id=frame_id),
+            pose=Pose(
+                position=Vector3(x=float(x), y=float(y), z=0.0),
+                orientation=q
+            )
+        )
+
+        # 1. Topic Write: /goal_pose
+        if self.writer_goal:
+            self.writer_goal.write(pose_stamped)
+            print(f"[DDS Publisher] Native Topic Write /goal_pose ({frame_id}): x={x:.2f}, y={y:.2f}, yaw={math.degrees(yaw):.1f}°")
+
+        # 2. Action Goal Write: /navigate_to_pose Action Goal
+        if self.writer_action:
+            u_bytes = list(uuid.uuid4().bytes)
+            action_req = SendGoalRequest(
+                goal_id=UUIDMsg(uuid=u_bytes),
+                goal=NavigateToPoseGoal(
+                    pose=pose_stamped,
+                    behavior_tree=""
+                )
+            )
+            self.writer_action.write(action_req)
+            print(f"[DDS Publisher] Native Action Write /navigate_to_pose ({frame_id}): x={x:.2f}, y={y:.2f}, yaw={math.degrees(yaw):.1f}°")
