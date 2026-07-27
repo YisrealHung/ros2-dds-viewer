@@ -132,13 +132,19 @@ class DDSPublisher:
             topic_goal = Topic(self.dp, 'rt/goal_pose', PoseStamped)
             self.writer_goal = DataWriter(self.dp, topic_goal, qos=qos_vol)
 
-            # Action 2: /navigate_to_pose Action Goal
-            topic_action = Topic(self.dp, 'rt/navigate_to_pose/_action/send_goal', SendGoalRequest)
-            self.writer_action = DataWriter(self.dp, topic_action, qos=qos_vol)
+            # Action 2: /navigate_to_pose Action Goal Service (both rq/ and rt/ for compatibility)
+            topic_action_rq = Topic(self.dp, 'rq/navigate_to_pose/_action/send_goalRequest', SendGoalRequest)
+            self.writer_action = DataWriter(self.dp, topic_action_rq, qos=qos_vol)
 
-            # Action 3: /follow_waypoints Action Goal (Server-managed Multi-Point Nav)
-            topic_fw = Topic(self.dp, 'rt/follow_waypoints/_action/send_goal', SendFollowWaypointsGoalRequest)
-            self.writer_follow_waypoints = DataWriter(self.dp, topic_fw, qos=qos_vol)
+            topic_action_rt = Topic(self.dp, 'rt/navigate_to_pose/_action/send_goal', SendGoalRequest)
+            self.writer_action_rt = DataWriter(self.dp, topic_action_rt, qos=qos_vol)
+
+            # Action 3: /follow_waypoints Action Goal Service (both rq/ and rt/ for compatibility)
+            topic_fw_rq = Topic(self.dp, 'rq/follow_waypoints/_action/send_goalRequest', SendFollowWaypointsGoalRequest)
+            self.writer_follow_waypoints = DataWriter(self.dp, topic_fw_rq, qos=qos_vol)
+
+            topic_fw_rt = Topic(self.dp, 'rt/follow_waypoints/_action/send_goal', SendFollowWaypointsGoalRequest)
+            self.writer_follow_waypoints_rt = DataWriter(self.dp, topic_fw_rt, qos=qos_vol)
 
             # Topic 4: /initialpose
             topic_init = Topic(self.dp, 'rt/initialpose', PoseWithCovarianceStamped)
@@ -198,8 +204,8 @@ class DDSPublisher:
             self.writer_goal.write(pose_stamped)
             print(f"[DDS Publisher] Native Topic Write /goal_pose ({frame_id}): x={x:.2f}, y={y:.2f}, yaw={math.degrees(yaw):.1f}°")
 
-        # 2. Action Goal Write: /navigate_to_pose Action Goal
-        if self.writer_action:
+        # 2. Action Goal Write: /navigate_to_pose Action Goal (Service rq & Topic rt)
+        if self.writer_action or self.writer_action_rt:
             u_bytes = list(uuid.uuid4().bytes)
             action_req = SendGoalRequest(
                 goal_id=UUIDMsg(uuid=u_bytes),
@@ -208,7 +214,10 @@ class DDSPublisher:
                     behavior_tree=""
                 )
             )
-            self.writer_action.write(action_req)
+            if self.writer_action:
+                self.writer_action.write(action_req)
+            if self.writer_action_rt:
+                self.writer_action_rt.write(action_req)
             print(f"[DDS Publisher] Native Action Write /navigate_to_pose ({frame_id}): x={x:.2f}, y={y:.2f}, yaw={math.degrees(yaw):.1f}°")
 
     def publish_follow_waypoints(self, waypoints: list, frame_id: str = "map"):
@@ -241,7 +250,11 @@ class DDSPublisher:
             goal_id=UUIDMsg(uuid=u_bytes),
             goal=FollowWaypointsGoal(poses=poses_list)
         )
-        self.writer_follow_waypoints.write(action_req)
+        if self.writer_follow_waypoints:
+            self.writer_follow_waypoints.write(action_req)
+        if self.writer_follow_waypoints_rt:
+            self.writer_follow_waypoints_rt.write(action_req)
         time.sleep(0.05)
-        self.writer_follow_waypoints.write(action_req)
+        if self.writer_follow_waypoints:
+            self.writer_follow_waypoints.write(action_req)
         print(f"[DDS Publisher] Native Action Write /follow_waypoints ({frame_id}): {len(waypoints)} waypoints dispatched to Nav2 Action Server.")
