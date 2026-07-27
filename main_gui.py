@@ -824,15 +824,16 @@ class MainWindow(QMainWindow):
         wpt_layout.addWidget(self.wpt_list_widget)
 
         wpt_btn_row = QHBoxLayout()
-        btn_del_wpt = QPushButton("Delete Selected")
-        btn_del_wpt.setStyleSheet("background-color: #4a4e5a;")
-        btn_del_wpt.clicked.connect(self.delete_selected_waypoint)
+        btn_cancel_nav = QPushButton("🛑 Cancel Nav")
+        btn_cancel_nav.setStyleSheet("background-color: #dc3545; font-weight: bold; padding: 6px;")
+        btn_cancel_nav.setToolTip("即刻發送 Cancel Goal 請求終止機器人導航任務")
+        btn_cancel_nav.clicked.connect(self.cancel_navigation_task)
 
-        btn_clear_wpt = QPushButton("Clear All")
-        btn_clear_wpt.setStyleSheet("background-color: #4a4e5a;")
+        btn_clear_wpt = QPushButton("🧹 Clear All Wpts")
+        btn_clear_wpt.setStyleSheet("background-color: #4a4e5a; padding: 6px;")
         btn_clear_wpt.clicked.connect(self.clear_all_waypoints)
 
-        wpt_btn_row.addWidget(btn_del_wpt)
+        wpt_btn_row.addWidget(btn_cancel_nav)
         wpt_btn_row.addWidget(btn_clear_wpt)
         wpt_layout.addLayout(wpt_btn_row)
 
@@ -1047,13 +1048,16 @@ class MainWindow(QMainWindow):
             item.setForeground(QColor(0, 210, 255))
             self.wpt_list_widget.addItem(item)
 
-    def delete_selected_waypoint(self):
-        row = self.wpt_list_widget.currentRow()
-        if row >= 0 and row < len(self.viewport.waypoints):
-            self.viewport.waypoints.pop(row)
-            self.update_waypoint_list_ui()
-            self.viewport.update()
-            self.add_log_message("🗑️ 刪除所選巡航點", "#a0a8b8")
+    def cancel_navigation_task(self):
+        """Send Cancel Goal request to Nav2 Action Servers to abort active navigation."""
+        self.dds_pub.cancel_all_navigation_goals()
+        self._unlock_nav_ui()
+        self.lbl_nav_status.setText("🛑 [CANCELED] 導航已手動中斷取消！")
+        self.lbl_nav_status.setStyleSheet("""
+            font-size: 14px; font-weight: bold; padding: 6px; border-radius: 4px;
+            background-color: #383015; color: #ffb030; border: 1px solid #ff9500;
+        """)
+        self.add_log_message("🛑 已發送 Cancel Goal 請求，終止機器人所有導航任務！", "#ff5560")
 
     def clear_all_waypoints(self):
         self.viewport.waypoints.clear()

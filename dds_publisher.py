@@ -114,6 +114,16 @@ class SendNavigateThroughPosesGoalRequest(IdlStruct, typename='nav2_msgs::action
     goal_id: UUIDMsg
     goal: NavigateThroughPosesGoal
 
+# Action Cancel Goal Request Struct
+@dataclass
+class GoalInfo(IdlStruct, typename='action_msgs::msg::dds_::GoalInfo_'):
+    goal_id: UUIDMsg
+    stamp: Time
+
+@dataclass
+class CancelGoalRequest(IdlStruct, typename='action_msgs::srv::dds_::CancelGoal_Request_'):
+    goal_info: GoalInfo
+
 
 def yaw_to_quaternion(yaw: float) -> Quaternion:
     half = yaw * 0.5
@@ -128,6 +138,9 @@ class DDSPublisher:
         self.writer_action: Optional[DataWriter] = None
         self.writer_follow_waypoints: Optional[DataWriter] = None
         self.writer_nav_through_poses: Optional[DataWriter] = None
+        self.writer_cancel_np: Optional[DataWriter] = None
+        self.writer_cancel_fw: Optional[DataWriter] = None
+        self.writer_cancel_tp: Optional[DataWriter] = None
         self.writer_init: Optional[DataWriter] = None
         self._init_publisher()
 
@@ -158,6 +171,16 @@ class DDSPublisher:
             # Action 4: /navigate_through_poses Action Goal Service
             topic_tp_rq = Topic(self.dp, 'rq/navigate_through_poses/_action/send_goalRequest', SendNavigateThroughPosesGoalRequest)
             self.writer_nav_through_poses = DataWriter(self.dp, topic_tp_rq, qos=qos_vol)
+
+            # Action Cancel Goal Services
+            topic_cnp = Topic(self.dp, 'rq/navigate_to_pose/_action/cancel_goalRequest', CancelGoalRequest)
+            self.writer_cancel_np = DataWriter(self.dp, topic_cnp, qos=qos_vol)
+
+            topic_cfw = Topic(self.dp, 'rq/follow_waypoints/_action/cancel_goalRequest', CancelGoalRequest)
+            self.writer_cancel_fw = DataWriter(self.dp, topic_cfw, qos=qos_vol)
+
+            topic_ctp = Topic(self.dp, 'rq/navigate_through_poses/_action/cancel_goalRequest', CancelGoalRequest)
+            self.writer_cancel_tp = DataWriter(self.dp, topic_ctp, qos=qos_vol)
 
             # Topic 5: /initialpose
             topic_init = Topic(self.dp, 'rt/initialpose', PoseWithCovarianceStamped)
@@ -302,3 +325,19 @@ class DDSPublisher:
         if self.writer_nav_through_poses:
             self.writer_nav_through_poses.write(action_req)
         print(f"[DDS Publisher] Native Action Write /navigate_through_poses ({frame_id}): {len(waypoints)} waypoints dispatched to Nav2 Action Server.")
+
+    def cancel_all_navigation_goals(self):
+        """Publish CancelGoalRequest to all Nav2 action servers to immediately abort active goals."""
+        req = CancelGoalRequest(
+            goal_info=GoalInfo(
+                goal_id=UUIDMsg(uuid=[0] * 16),
+                stamp=Time(sec=0, nanosec=0)
+            )
+        )
+        if self.writer_cancel_np:
+            self.writer_cancel_np.write(req)
+        if self.writer_cancel_fw:
+            self.writer_cancel_fw.write(req)
+        if self.writer_cancel_tp:
+            self.writer_cancel_tp.write(req)
+        print("[DDS Publisher] Sent Cancel Goal Request to Nav2 (/navigate_to_pose, /follow_waypoints, /navigate_through_poses).")
