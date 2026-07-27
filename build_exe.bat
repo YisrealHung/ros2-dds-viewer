@@ -6,21 +6,22 @@ echo   ROS 2 DDS Viewer - One-Click Portable EXE Build Script
 echo ============================================================
 echo.
 
-echo 1. Detecting Python Environment...
-call conda activate ros2_dds >nul 2>&1
-python --version
+echo 1. Activating Conda Environment (D:\condaenv\cuda)...
+call conda activate "D:\condaenv\cuda" >nul 2>&1
 if errorlevel 1 (
-    echo [ERROR] Python was not found! Please run inside your active Python/Conda environment.
-    pause
-    exit /b 1
+    call conda activate cuda >nul 2>&1
 )
+
+python --version
+echo Active Python Path:
+where python
 
 echo.
 echo 2. Checking PyInstaller installation...
 python -m pyinstaller --version >nul 2>&1
 if errorlevel 1 (
-    echo [INFO] Installing PyInstaller...
-    pip install pyinstaller
+    echo [INFO] Installing PyInstaller in active Conda environment...
+    python -m pip install pyinstaller
 )
 
 echo.
