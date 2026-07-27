@@ -125,7 +125,6 @@ class Viewport3D(QWidget):
 
         # Data buffers
         self.laser_points = np.array([], dtype=np.float32)
-        self.smooth_laser_world_pts = None
         self.laser_frame_id = "laser_frame"
         self.footprint_points = np.array([], dtype=np.float32)
         self.footprint_frame_id = "base_link"
@@ -485,25 +484,9 @@ class Viewport3D(QWidget):
                         painter.restore()
 
     def draw_laser_points(self, painter: QPainter, w: float, h: float, z_offset: float = 0.03):
-        raw_pts = self.laser_points.copy()
-        if len(raw_pts) == 0:
-            return
-
-        # 1. Structural Pre-Transform Alignment to base_link to eliminate sensor-chassis relative jitter
+        pts = self.laser_points.copy()
         if self.tf_tree:
-            if self.laser_frame_id not in ("base_link", "base_footprint"):
-                raw_pts = self.tf_tree.transform_points(raw_pts, target_frame="base_link", source_frame=self.laser_frame_id)
-                pts = self.tf_tree.transform_points(raw_pts, target_frame=self.fixed_frame, source_frame="base_link")
-            else:
-                pts = self.tf_tree.transform_points(raw_pts, target_frame=self.fixed_frame, source_frame=self.laser_frame_id)
-        else:
-            pts = raw_pts
-
-        # 2. Temporal Alpha Low-Pass Filter (Eliminates frame-rate async jitter while robot is moving)
-        if self.smooth_laser_world_pts is not None and len(self.smooth_laser_world_pts) == len(pts):
-            alpha = 0.45  # Temporal responsiveness weight
-            pts = alpha * pts + (1.0 - alpha) * self.smooth_laser_world_pts
-        self.smooth_laser_world_pts = pts.copy()
+            pts = self.tf_tree.transform_points(pts, target_frame=self.fixed_frame, source_frame=self.laser_frame_id)
 
         pts[:, 2] = z_offset
 
