@@ -507,13 +507,21 @@ class Viewport3D(QWidget):
             painter.drawEllipse(QPointF(x, y), self.point_size, self.point_size)
 
     def draw_footprint(self, painter: QPainter, w: float, h: float, z_offset: float = 0.038):
-        pts = self.footprint_points.copy()
-        if len(pts) < 3:
-            return
+        pts = self.footprint_points.copy() if len(self.footprint_points) >= 3 else None
+        
+        # Fallback: If physical robot topic /footprint is empty, draw standard 0.44m x 0.36m chassis box
+        if pts is None or len(pts) < 3:
+            pts = np.array([
+                [-0.22, -0.18, 0.0],
+                [ 0.22, -0.18, 0.0],
+                [ 0.22,  0.18, 0.0],
+                [-0.22,  0.18, 0.0]
+            ], dtype=np.float32)
 
-        pts[:, 2] = z_offset
         if self.tf_tree:
             pts = self.tf_tree.transform_points(pts, target_frame=self.fixed_frame, source_frame=self.footprint_frame_id)
+
+        pts[:, 2] += z_offset
 
         sx, sy, _ = self.project_3d_to_2d(pts, w, h)
         if len(sx) < 3:
@@ -524,13 +532,13 @@ class Viewport3D(QWidget):
             poly.append(QPointF(x, y))
 
         # Render translucent filled footprint polygon with a vibrant outline
-        painter.setPen(QPen(QColor(0, 230, 255, 230), 2.5, Qt.PenStyle.SolidLine))
-        painter.setBrush(QBrush(QColor(0, 210, 255, 45)))
+        painter.setPen(QPen(QColor(0, 230, 255, 240), 2.5, Qt.PenStyle.SolidLine))
+        painter.setBrush(QBrush(QColor(0, 210, 255, 55)))
         painter.drawPolygon(poly)
 
         # Highlight footprint vertices
         painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QBrush(QColor(255, 220, 30, 240)))
+        painter.setBrush(QBrush(QColor(255, 220, 30, 255)))
         for x, y in zip(sx, sy):
             painter.drawEllipse(QPointF(x, y), 3, 3)
 
