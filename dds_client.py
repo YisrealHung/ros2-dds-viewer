@@ -192,13 +192,13 @@ class DDSListenerThread(threading.Thread):
             )
 
             qos_map = Qos(
-                Policy.Reliability.Reliable,
+                Policy.Reliability.Reliable(),
                 Policy.Durability.TransientLocal,
                 Policy.History.KeepLast(1)
             )
 
             qos_tf = Qos(
-                Policy.Reliability.Reliable,
+                Policy.Reliability.Reliable(),
                 Policy.Durability.Volatile
             )
 
