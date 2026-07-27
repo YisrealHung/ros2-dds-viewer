@@ -17,16 +17,16 @@ echo Active Python Path:
 where python
 
 echo.
-echo 2. Checking PyInstaller installation...
-python -m pyinstaller --version >nul 2>&1
+echo 2. Checking PyInstaller executable...
+where pyinstaller >nul 2>&1
 if errorlevel 1 (
     echo [INFO] Installing PyInstaller in active Conda environment...
-    python -m pip install pyinstaller
+    pip install pyinstaller
 )
 
 echo.
 echo 3. Building Standalone Windows Portable Application...
-python -m pyinstaller --noconfirm --onedir --windowed --name ROS2_DDS_Viewer --collect-all cyclonedds --collect-all PyQt6 --add-data dds_config.xml;. main_gui.py
+pyinstaller --noconfirm --onedir --windowed --name ROS2_DDS_Viewer --collect-all cyclonedds --collect-all PyQt6 --add-data dds_config.xml;. main_gui.py
 
 if errorlevel 1 (
     echo.
