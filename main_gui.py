@@ -115,7 +115,7 @@ class Viewport3D(QWidget):
         self.show_grid = True
         self.show_rays = False
         self.show_static_map = True
-        self.show_global_costmap = True
+        self.show_global_costmap = False  # UNCHECKED BY DEFAULT!
         self.show_local_costmap = True
         self.show_footprint = True
         self.show_nav_path = True
@@ -850,7 +850,7 @@ class MainWindow(QMainWindow):
         map_layers_layout.addWidget(self.chk_footprint)
 
         self.chk_global_costmap = QCheckBox("🌐 Global Costmap (/global_costmap/costmap)")
-        self.chk_global_costmap.setChecked(True)
+        self.chk_global_costmap.setChecked(False)  # UNCHECKED BY DEFAULT!
         self.chk_global_costmap.toggled.connect(self.on_global_costmap_toggled)
         map_layers_layout.addWidget(self.chk_global_costmap)
 
