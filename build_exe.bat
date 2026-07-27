@@ -6,7 +6,11 @@ echo   ROS 2 DDS Viewer - One-Click Portable EXE Build Script
 echo ============================================================
 echo.
 
-set CONDA_PY=D:\condaenv\cuda\python.exe
+if exist "C:\ProgramData\miniconda3\Scripts\activate.bat" (
+    call "C:\ProgramData\miniconda3\Scripts\activate.bat" "C:\ProgramData\miniconda3"
+)
+
+set CONDA_PY=C:\ProgramData\miniconda3\python.exe
 
 echo 1. Target Python: %CONDA_PY%
 "%CONDA_PY%" --version
