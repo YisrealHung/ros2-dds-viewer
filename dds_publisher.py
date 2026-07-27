@@ -71,7 +71,7 @@ class PoseStamped(IdlStruct, typename='geometry_msgs::msg::dds_::PoseStamped_'):
 @dataclass
 class PoseWithCovariance(IdlStruct, typename='geometry_msgs::msg::dds_::PoseWithCovariance_'):
     pose: Pose
-    covariance: sequence[float64]
+    covariance: array[float64, 36]
 
 @dataclass
 class PoseWithCovarianceStamped(IdlStruct, typename='geometry_msgs::msg::dds_::PoseWithCovarianceStamped_'):
