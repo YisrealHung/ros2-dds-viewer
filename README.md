@@ -4,7 +4,7 @@
 ![Python](https://img.shields.io/badge/Python-3.10%2B-brightgreen.svg)
 ![Platform](https://img.shields.io/badge/Platform-Windows%20Native-0078D6.svg)
 ![DDS](https://img.shields.io/badge/DDS-Eclipse%20CycloneDDS-orange.svg)
-![UI](https://img.shields.io/badge/UI-PyQt6%20Soft%20Pastel-ffb6a6.svg)
+![UI](https://img.shields.io/badge/UI-PyQt6-blue.svg)
 
 全 Windows 原生免安裝 ROS 2 (Standalone Python CycloneDDS) 之高顏值 3D 地圖視覺化與 Nav2 多點導航控制系統。
 
@@ -12,8 +12,6 @@
 
 ## ✨ 核心特色 (Key Features)
 
-- 🎨 **莫蘭迪馬卡龍 (Soft Pastel) 典雅 UI**：
-  採用 4 大典雅柔和色票（Peach `#FFB6A6` / Beige `#FFEBD3` / Teal `#9BCEC1` / Soft Blue `#67A2C5`），擺脫傳統工程介面的沉悶質感。
 - ⚡ **開機「秒產生、零延遲」瞬間加載**：
   - 精確對齊 Nav2 官方廣播 Topic `/local_costmap/published_footprint`，徹底解決 DDS 死鎖空等待。
   - 無阻塞 QoS 策略（10ms Max Blocking），地圖與點雲在 10 毫秒內瞬間完成匹配解包。
