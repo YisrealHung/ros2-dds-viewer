@@ -290,7 +290,7 @@ class DDSListenerThread(threading.Thread):
                             self.process_sample(topic_name, msg_type, sample)
                     except Exception:
                         pass
-                time.sleep(0.015)
+                time.sleep(0.002)
 
         except Exception as e:
             print(f"[CycloneDDS Error] {e}")
