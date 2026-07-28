@@ -717,7 +717,7 @@ class MainWindow(QMainWindow):
         self.map_auto_fitted = False
 
         # ── Teleop State ─────────────────────────────────────────────────────
-        self.current_linear_speed = 0.35
+        self.current_linear_speed = 0.20  # Safe default linear speed (<=0.22m/s for TurtleBot3 safety limit)
         self.current_angular_speed = 0.50
         self.active_cmd_vel = (0.0, 0.0)
         self.teleop_timer = QTimer(self)
@@ -746,7 +746,7 @@ class MainWindow(QMainWindow):
         self.current_angular_speed = val
 
     def set_teleop_cmd(self, linear_ratio: float, angular_ratio: float):
-        lin_speed = getattr(self, 'current_linear_speed', 0.35) * linear_ratio
+        lin_speed = getattr(self, 'current_linear_speed', 0.20) * linear_ratio
         ang_speed = getattr(self, 'current_angular_speed', 0.50) * angular_ratio
         self.active_cmd_vel = (lin_speed, ang_speed)
         if not self.teleop_timer.isActive():
@@ -989,8 +989,8 @@ class MainWindow(QMainWindow):
         speed_row = QHBoxLayout()
         speed_row.addWidget(QLabel("線速:"))
         self.spin_linear_speed = QDoubleSpinBox()
-        self.spin_linear_speed.setRange(0.05, 2.0)
-        self.spin_linear_speed.setSingleStep(0.05)
+        self.spin_linear_speed.setRange(0.01, 1.50)
+        self.spin_linear_speed.setSingleStep(0.02)
         self.spin_linear_speed.setValue(self.current_linear_speed)
         self.spin_linear_speed.setSuffix(" m/s")
         self.spin_linear_speed.setFocusPolicy(Qt.FocusPolicy.NoFocus)
