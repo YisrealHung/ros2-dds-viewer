@@ -739,25 +739,15 @@ class MainWindow(QMainWindow):
         self.activateWindow()
         self.setFocus()
 
-    def _on_linear_speed_changed(self, val: float):
-        self.current_linear_speed = val
-
-    def _on_angular_speed_changed(self, val: float):
-        self.current_angular_speed = val
-
     def set_teleop_cmd(self, linear_ratio: float, angular_ratio: float):
-        lin_speed = getattr(self, 'current_linear_speed', 0.40) * linear_ratio
-        ang_speed = getattr(self, 'current_angular_speed', 0.50) * angular_ratio
+        lin_speed = self.spin_linear_speed.value() * linear_ratio
+        ang_speed = self.spin_angular_speed.value() * angular_ratio
         self.active_cmd_vel = (lin_speed, ang_speed)
-        self._teleop_release_ticks = 4  # Ensure at least 400ms duration for mouse clicks/taps
         if not self.teleop_timer.isActive():
             self.teleop_timer.start(100)
         self._send_teleop_tick()
 
-    def stop_teleop_cmd(self, force: bool = False):
-        if not force and hasattr(self, '_teleop_release_ticks') and self._teleop_release_ticks > 0:
-            return
-        self._teleop_release_ticks = 0
+    def stop_teleop_cmd(self):
         self.active_cmd_vel = (0.0, 0.0)
         if self.dds_pub:
             self.dds_pub.publish_cmd_vel(0.0, 0.0)
@@ -765,13 +755,11 @@ class MainWindow(QMainWindow):
 
     def _send_teleop_tick(self):
         if self.app_mode != AppMode.MAPPING:
-            self.stop_teleop_cmd(force=True)
+            self.stop_teleop_cmd()
             return
         lx, az = self.active_cmd_vel
         if self.dds_pub:
             self.dds_pub.publish_cmd_vel(lx, az)
-        if hasattr(self, '_teleop_release_ticks') and self._teleop_release_ticks > 0:
-            self._teleop_release_ticks -= 1
 
     def keyPressEvent(self, event):
         if self.app_mode == AppMode.MAPPING:
@@ -810,7 +798,7 @@ class MainWindow(QMainWindow):
                 event.accept()
                 return
             elif txt in ('k', ' ') or key in (Qt.Key.Key_K, Qt.Key.Key_Space):
-                self.stop_teleop_cmd(force=True)
+                self.stop_teleop_cmd()
                 event.accept()
                 return
         super().keyPressEvent(event)
@@ -1085,7 +1073,7 @@ class MainWindow(QMainWindow):
         btn_br.pressed.connect(lambda: self.set_teleop_cmd(-1.0, -1.0))
         btn_br.released.connect(self.stop_teleop_cmd)
 
-        btn_stop.clicked.connect(lambda: self.stop_teleop_cmd(force=True))
+        btn_stop.clicked.connect(self.stop_teleop_cmd)
 
         grid.addWidget(btn_fl, 0, 0)
         grid.addWidget(btn_fwd, 0, 1)
