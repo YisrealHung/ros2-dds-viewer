@@ -726,10 +726,16 @@ class MainWindow(QMainWindow):
         self.amcl_pose_received = False # True once /amcl_pose is received from robot
         # ─────────────────────────────────────────────────────────────────────
 
+        self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self.setup_ui()
         self.setup_timer()
         self.apply_app_mode(self.app_mode)
         self.toggle_dds_listener()
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        self.activateWindow()
+        self.setFocus()
 
     def set_teleop_cmd(self, linear_ratio: float, angular_ratio: float):
         lin_speed = self.spin_linear_speed.value() * linear_ratio
@@ -1640,6 +1646,9 @@ def main():
 
     win = MainWindow(initial_mode=dlg.selected_mode)
     win.show()
+    win.activateWindow()
+    win.setFocus()
+    QTimer.singleShot(100, lambda: (win.activateWindow(), win.setFocus()))
     sys.exit(app.exec())
 
 if __name__ == "__main__":
