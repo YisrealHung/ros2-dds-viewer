@@ -27,8 +27,8 @@ from PyQt6.QtGui import (
     QImage, QPixmap, QPolygonF, QPainterPath, QTransform
 )
 from PyQt6.QtWidgets import (
-    QApplication, QMainWindow, QWidget, QHBoxLayout, QVBoxLayout,
-    QLabel, QPushButton, QSpinBox, QSlider, QCheckBox, QListWidget, QListWidgetItem,
+    QApplication, QMainWindow, QWidget, QHBoxLayout, QVBoxLayout, QGridLayout,
+    QLabel, QPushButton, QSpinBox, QDoubleSpinBox, QSlider, QCheckBox, QListWidget, QListWidgetItem,
     QGroupBox, QSplitter, QStatusBar, QMessageBox, QComboBox, QDialog
 )
 
@@ -714,6 +714,11 @@ class MainWindow(QMainWindow):
         self.current_wpt_index = -1
         self.map_auto_fitted = False
 
+        # ── Teleop State ─────────────────────────────────────────────────────
+        self.active_cmd_vel = (0.0, 0.0)
+        self.teleop_timer = QTimer(self)
+        self.teleop_timer.timeout.connect(self._send_teleop_tick)
+
         # ── Localization & Navigation State ─────────────────────────────────
         self._last_status_code = -1     # Dedup guard to avoid spamming same status in log
         self.amcl_pose_received = False # True once /amcl_pose is received from robot
@@ -723,6 +728,64 @@ class MainWindow(QMainWindow):
         self.setup_timer()
         self.apply_app_mode(self.app_mode)
         self.toggle_dds_listener()
+
+    def set_teleop_cmd(self, linear_ratio: float, angular_ratio: float):
+        lin_speed = self.spin_linear_speed.value() * linear_ratio
+        ang_speed = self.spin_angular_speed.value() * angular_ratio
+        self.active_cmd_vel = (lin_speed, ang_speed)
+        if not self.teleop_timer.isActive():
+            self.teleop_timer.start(100)
+        self._send_teleop_tick()
+
+    def stop_teleop_cmd(self):
+        self.active_cmd_vel = (0.0, 0.0)
+        if self.dds_pub:
+            self.dds_pub.publish_cmd_vel(0.0, 0.0)
+        self.teleop_timer.stop()
+
+    def _send_teleop_tick(self):
+        if self.app_mode != AppMode.MAPPING:
+            self.stop_teleop_cmd()
+            return
+        lx, az = self.active_cmd_vel
+        if self.dds_pub:
+            self.dds_pub.publish_cmd_vel(lx, az)
+
+    def keyPressEvent(self, event):
+        if self.app_mode == AppMode.MAPPING:
+            key = event.key()
+            if key in (Qt.Key.Key_W, Qt.Key.Key_Up):
+                self.set_teleop_cmd(linear_ratio=1.0, angular_ratio=0.0)
+                event.accept()
+                return
+            elif key in (Qt.Key.Key_S, Qt.Key.Key_Down):
+                self.set_teleop_cmd(linear_ratio=-1.0, angular_ratio=0.0)
+                event.accept()
+                return
+            elif key in (Qt.Key.Key_A, Qt.Key.Key_Left):
+                self.set_teleop_cmd(linear_ratio=0.0, angular_ratio=1.0)
+                event.accept()
+                return
+            elif key in (Qt.Key.Key_D, Qt.Key.Key_Right):
+                self.set_teleop_cmd(linear_ratio=0.0, angular_ratio=-1.0)
+                event.accept()
+                return
+            elif key == Qt.Key.Key_Space:
+                self.stop_teleop_cmd()
+                event.accept()
+                return
+        super().keyPressEvent(event)
+
+    def keyReleaseEvent(self, event):
+        if self.app_mode == AppMode.MAPPING:
+            if not event.isAutoRepeat():
+                key = event.key()
+                if key in (Qt.Key.Key_W, Qt.Key.Key_S, Qt.Key.Key_A, Qt.Key.Key_D,
+                           Qt.Key.Key_Up, Qt.Key.Key_Down, Qt.Key.Key_Left, Qt.Key.Key_Right):
+                    self.stop_teleop_cmd()
+                    event.accept()
+                    return
+        super().keyReleaseEvent(event)
 
     def on_app_mode_changed(self, mode_text: str):
         self.apply_app_mode(mode_text)
@@ -739,6 +802,7 @@ class MainWindow(QMainWindow):
         if mode == AppMode.MAPPING:
             # 🗺️ SLAM Mapping mode: Hide navigation UI panels & auto-unlock initial pose lock
             self.title_lbl.setText("ROS 2 DDS & SLAM Controller")
+            self.teleop_box.setVisible(True)
             self.nav_tools_box.setVisible(False)
             self.wpt_box.setVisible(False)
             self.viewport.user_initial_pose_set = True
@@ -749,15 +813,17 @@ class MainWindow(QMainWindow):
             self.chk_local_costmap.setEnabled(True)
             self.chk_nav_path.setEnabled(True)
 
-            self.lbl_nav_status.setText("🗺️ [SLAM 建圖模式] 動態地圖與雷達點雲實時更新中")
+            self.lbl_nav_status.setText("🗺️ [SLAM 建圖模式] 動態地圖與雷達點雲實時更新中 (支援 /cmd_vel 操控)")
             self.lbl_nav_status.setStyleSheet("""
                 font-size: 12px; font-weight: bold; padding: 6px; border-radius: 5px;
                 background-color: #1c2e27; color: #9BCEC1; border: 1px solid #28a745;
             """)
-            self.add_log_message("系統已切換至 🗺️ SLAM 建圖模式 (自動開啟全圖層實時繪製，隱藏導航控制項)", "#9BCEC1")
+            self.add_log_message("系統已切換至 🗺️ SLAM 建圖模式 (開啟 /cmd_vel 控制面板，自動開啟全圖層實時繪製)", "#9BCEC1")
 
         else: # 🚀 AppMode.NAVIGATION
             self.title_lbl.setText("ROS 2 DDS & Nav2 Controller")
+            self.teleop_box.setVisible(False)
+            self.stop_teleop_cmd()
             self.nav_tools_box.setVisible(True)
             self.wpt_box.setVisible(True)
 
@@ -765,8 +831,8 @@ class MainWindow(QMainWindow):
             self._update_initial_localization_lock(self.viewport.user_initial_pose_set)
             self.add_log_message("系統已切換至 🚀 Nav2 導航模式 (顯示 2D Pose & Waypoint 多點巡航控制面板)", "#67A2C5")
 
-
         self.update_ui_state()
+
 
 
     def _update_initial_localization_lock(self, is_completed: bool):
@@ -899,6 +965,100 @@ class MainWindow(QMainWindow):
         subtitle_lbl.setStyleSheet("font-size: 11px; color: #8890a0; margin-bottom: 6px;")
         sidebar_layout.addWidget(self.title_lbl)
         sidebar_layout.addWidget(subtitle_lbl)
+
+        # Teleop Keyboard & Control Box (Embedded in SLAM mode below title)
+        self.teleop_box = QGroupBox("🎮 Teleop Control (/cmd_vel 鍵盤操控)")
+        teleop_layout = QVBoxLayout(self.teleop_box)
+
+        # Speed Config Row
+        speed_row = QHBoxLayout()
+        speed_row.addWidget(QLabel("線速:"))
+        self.spin_linear_speed = QDoubleSpinBox()
+        self.spin_linear_speed.setRange(0.05, 2.0)
+        self.spin_linear_speed.setSingleStep(0.05)
+        self.spin_linear_speed.setValue(0.25)
+        self.spin_linear_speed.setSuffix(" m/s")
+        speed_row.addWidget(self.spin_linear_speed)
+
+        speed_row.addWidget(QLabel("角速:"))
+        self.spin_angular_speed = QDoubleSpinBox()
+        self.spin_angular_speed.setRange(0.1, 3.0)
+        self.spin_angular_speed.setSingleStep(0.1)
+        self.spin_angular_speed.setValue(0.50)
+        self.spin_angular_speed.setSuffix(" rad/s")
+        speed_row.addWidget(self.spin_angular_speed)
+        teleop_layout.addLayout(speed_row)
+
+        # Grid Layout for 3x3 direction buttons
+        grid = QGridLayout()
+        grid.setSpacing(4)
+
+        btn_fl = QPushButton("↖ 左前 (W+A)")
+        btn_fwd = QPushButton("⬆ 前進 (W)")
+        btn_fr = QPushButton("↗ 右前 (W+D)")
+
+        btn_rot_l = QPushButton("⟲ 左轉 (A)")
+        btn_stop = QPushButton("🛑 煞車 (SPACE)")
+        btn_rot_r = QPushButton("⟳ 右轉 (D)")
+
+        btn_bl = QPushButton("↙ 左後")
+        btn_rev = QPushButton("⬇ 後退 (S)")
+        btn_br = QPushButton("↘ 右後")
+
+        btn_style = "QPushButton { background-color: #243444; color: #FFEBD3; font-weight: bold; padding: 7px 2px; font-size: 11px; border-radius: 4px; } QPushButton:hover { background-color: #32475c; } QPushButton:pressed { background-color: #67A2C5; color: white; }"
+        btn_stop_style = "QPushButton { background-color: #8c242b; color: white; font-weight: bold; padding: 7px 2px; font-size: 11px; border-radius: 4px; } QPushButton:hover { background-color: #a82e36; }"
+
+        for btn in [btn_fl, btn_fwd, btn_fr, btn_rot_l, btn_rot_r, btn_bl, btn_rev, btn_br]:
+            btn.setStyleSheet(btn_style)
+        btn_stop.setStyleSheet(btn_stop_style)
+
+        # Button signals
+        btn_fwd.pressed.connect(lambda: self.set_teleop_cmd(1.0, 0.0))
+        btn_fwd.released.connect(self.stop_teleop_cmd)
+
+        btn_rev.pressed.connect(lambda: self.set_teleop_cmd(-1.0, 0.0))
+        btn_rev.released.connect(self.stop_teleop_cmd)
+
+        btn_rot_l.pressed.connect(lambda: self.set_teleop_cmd(0.0, 1.0))
+        btn_rot_l.released.connect(self.stop_teleop_cmd)
+
+        btn_rot_r.pressed.connect(lambda: self.set_teleop_cmd(0.0, -1.0))
+        btn_rot_r.released.connect(self.stop_teleop_cmd)
+
+        btn_fl.pressed.connect(lambda: self.set_teleop_cmd(1.0, 1.0))
+        btn_fl.released.connect(self.stop_teleop_cmd)
+
+        btn_fr.pressed.connect(lambda: self.set_teleop_cmd(1.0, -1.0))
+        btn_fr.released.connect(self.stop_teleop_cmd)
+
+        btn_bl.pressed.connect(lambda: self.set_teleop_cmd(-1.0, 1.0))
+        btn_bl.released.connect(self.stop_teleop_cmd)
+
+        btn_br.pressed.connect(lambda: self.set_teleop_cmd(-1.0, -1.0))
+        btn_br.released.connect(self.stop_teleop_cmd)
+
+        btn_stop.clicked.connect(self.stop_teleop_cmd)
+
+        grid.addWidget(btn_fl, 0, 0)
+        grid.addWidget(btn_fwd, 0, 1)
+        grid.addWidget(btn_fr, 0, 2)
+
+        grid.addWidget(btn_rot_l, 1, 0)
+        grid.addWidget(btn_stop, 1, 1)
+        grid.addWidget(btn_rot_r, 1, 2)
+
+        grid.addWidget(btn_bl, 2, 0)
+        grid.addWidget(btn_rev, 2, 1)
+        grid.addWidget(btn_br, 2, 2)
+
+        teleop_layout.addLayout(grid)
+
+        key_tip = QLabel("⌨️ 亦可使用鍵盤 W / A / S / D 鍵操控")
+        key_tip.setStyleSheet("font-size: 11px; color: #9BCEC1; margin-top: 2px;")
+        teleop_layout.addWidget(key_tip)
+
+        sidebar_layout.addWidget(self.teleop_box)
+
 
         # 1. Nav2 Real-Time Status Badge
         status_box = QGroupBox("Nav2 Real-Time Status (導航狀態)")

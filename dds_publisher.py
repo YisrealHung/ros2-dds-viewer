@@ -65,6 +65,12 @@ class Vector3(IdlStruct, typename='geometry_msgs::msg::dds_::Vector3_'):
     z: float64
 
 @dataclass
+class Twist(IdlStruct, typename='geometry_msgs::msg::dds_::Twist_'):
+    linear: Vector3
+    angular: Vector3
+
+
+@dataclass
 class Quaternion(IdlStruct, typename='geometry_msgs::msg::dds_::Quaternion_'):
     x: float64
     y: float64
@@ -155,6 +161,7 @@ class DDSPublisher:
         self.writer_cancel_fw: Optional[DataWriter] = None
         self.writer_cancel_tp: Optional[DataWriter] = None
         self.writer_init: Optional[DataWriter] = None
+        self.writer_cmd_vel: Optional[DataWriter] = None
         self._init_publisher()
 
     def _init_publisher(self):
@@ -199,9 +206,28 @@ class DDSPublisher:
             topic_init = Topic(self.dp, 'rt/initialpose', PoseWithCovarianceStamped)
             self.writer_init = DataWriter(self.dp, topic_init, qos=qos_vol)
 
-            print(f"[DDS Publisher] Native DataWriters created for /goal_pose, /navigate_to_pose, /follow_waypoints, /navigate_through_poses, /initialpose on Domain {self.domain_id}")
+            # Topic 6: /cmd_vel
+            topic_cmd_vel = Topic(self.dp, 'rt/cmd_vel', Twist)
+            self.writer_cmd_vel = DataWriter(self.dp, topic_cmd_vel, qos=qos_vol)
+
+            print(f"[DDS Publisher] Native DataWriters created for /goal_pose, /navigate_to_pose, /follow_waypoints, /navigate_through_poses, /initialpose, /cmd_vel on Domain {self.domain_id}")
         except Exception as e:
             print(f"[DDS Publisher Error] {e}")
+
+    def publish_cmd_vel(self, linear_x: float, angular_z: float, linear_y: float = 0.0):
+        """Publish /cmd_vel (Twist) to control robot movement."""
+        if not self.writer_cmd_vel:
+            print("[DDS Publisher Error] DataWriter for /cmd_vel not initialized")
+            return
+        try:
+            msg = Twist(
+                linear=Vector3(x=float(linear_x), y=float(linear_y), z=0.0),
+                angular=Vector3(x=0.0, y=0.0, z=float(angular_z))
+            )
+            self.writer_cmd_vel.write(msg)
+        except Exception as e:
+            print(f"[DDS Publisher Error] Failed to publish /cmd_vel: {e}")
+
 
     def publish_initial_pose(self, x: float, y: float, yaw: float, frame_id: str = "map"):
         """Publish /initialpose (PoseWithCovarianceStamped) to AMCL localization."""
