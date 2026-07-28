@@ -763,41 +763,24 @@ class MainWindow(QMainWindow):
 
     def keyPressEvent(self, event):
         if self.app_mode == AppMode.MAPPING:
-            txt = event.text().lower()
             key = event.key()
-            if txt == 'i' or key == Qt.Key.Key_I:
+            if key == Qt.Key.Key_Up:
                 self.set_teleop_cmd(linear_ratio=1.0, angular_ratio=0.0)
                 event.accept()
                 return
-            elif txt == ',' or key == Qt.Key.Key_Comma:
+            elif key == Qt.Key.Key_Down:
                 self.set_teleop_cmd(linear_ratio=-1.0, angular_ratio=0.0)
                 event.accept()
                 return
-            elif txt == 'j' or key == Qt.Key.Key_J:
+            elif key == Qt.Key.Key_Left:
                 self.set_teleop_cmd(linear_ratio=0.0, angular_ratio=1.0)
                 event.accept()
                 return
-            elif txt == 'l' or key == Qt.Key.Key_L:
+            elif key == Qt.Key.Key_Right:
                 self.set_teleop_cmd(linear_ratio=0.0, angular_ratio=-1.0)
                 event.accept()
                 return
-            elif txt == 'u' or key == Qt.Key.Key_U:
-                self.set_teleop_cmd(linear_ratio=1.0, angular_ratio=-1.0)
-                event.accept()
-                return
-            elif txt == 'o' or key == Qt.Key.Key_O:
-                self.set_teleop_cmd(linear_ratio=1.0, angular_ratio=1.0)
-                event.accept()
-                return
-            elif txt == 'm' or key == Qt.Key.Key_M:
-                self.set_teleop_cmd(linear_ratio=-1.0, angular_ratio=1.0)
-                event.accept()
-                return
-            elif txt == '.' or key == Qt.Key.Key_Period:
-                self.set_teleop_cmd(linear_ratio=-1.0, angular_ratio=-1.0)
-                event.accept()
-                return
-            elif txt in ('k', ' ') or key in (Qt.Key.Key_K, Qt.Key.Key_Space):
+            elif key == Qt.Key.Key_Space:
                 self.stop_teleop_cmd()
                 event.accept()
                 return
@@ -806,12 +789,8 @@ class MainWindow(QMainWindow):
     def keyReleaseEvent(self, event):
         if self.app_mode == AppMode.MAPPING:
             if not event.isAutoRepeat():
-                txt = event.text().lower()
                 key = event.key()
-                if txt in ('i', ',', 'j', 'l', 'u', 'o', 'm', '.') or key in (
-                    Qt.Key.Key_I, Qt.Key.Key_Comma, Qt.Key.Key_J, Qt.Key.Key_L,
-                    Qt.Key.Key_U, Qt.Key.Key_O, Qt.Key.Key_M, Qt.Key.Key_Period
-                ):
+                if key in (Qt.Key.Key_Up, Qt.Key.Key_Down, Qt.Key.Key_Left, Qt.Key.Key_Right):
                     self.stop_teleop_cmd()
                     event.accept()
                     return
@@ -1023,26 +1002,20 @@ class MainWindow(QMainWindow):
         speed_row.addWidget(self.spin_angular_speed)
         teleop_layout.addLayout(speed_row)
 
-        # Grid Layout for 3x3 direction buttons
+        # Grid Layout for direction buttons
         grid = QGridLayout()
         grid.setSpacing(4)
 
-        btn_fl = QPushButton("↖ 左前 (u)")
-        btn_fwd = QPushButton("⬆ 前進 (i)")
-        btn_fr = QPushButton("↗ 右前 (o)")
+        btn_fwd = QPushButton("⬆ 前進 (↑)")
+        btn_rev = QPushButton("⬇ 後退 (↓)")
+        btn_rot_l = QPushButton("⟲ 左轉 (←)")
+        btn_rot_r = QPushButton("⟳ 右轉 (→)")
+        btn_stop = QPushButton("🛑 煞車 (SPACE)")
 
-        btn_rot_l = QPushButton("⟲ 左轉 (j)")
-        btn_stop = QPushButton("🛑 煞車 (k)")
-        btn_rot_r = QPushButton("⟳ 右轉 (l)")
+        btn_style = "QPushButton { background-color: #243444; color: #FFEBD3; font-weight: bold; padding: 10px 4px; font-size: 12px; border-radius: 5px; } QPushButton:hover { background-color: #32475c; } QPushButton:pressed { background-color: #67A2C5; color: white; }"
+        btn_stop_style = "QPushButton { background-color: #8c242b; color: white; font-weight: bold; padding: 10px 4px; font-size: 12px; border-radius: 5px; } QPushButton:hover { background-color: #a82e36; }"
 
-        btn_bl = QPushButton("↙ 左後 (m)")
-        btn_rev = QPushButton("⬇ 後退 (,) ")
-        btn_br = QPushButton("↘ 右後 (.)")
-
-        btn_style = "QPushButton { background-color: #243444; color: #FFEBD3; font-weight: bold; padding: 7px 2px; font-size: 11px; border-radius: 4px; } QPushButton:hover { background-color: #32475c; } QPushButton:pressed { background-color: #67A2C5; color: white; }"
-        btn_stop_style = "QPushButton { background-color: #8c242b; color: white; font-weight: bold; padding: 7px 2px; font-size: 11px; border-radius: 4px; } QPushButton:hover { background-color: #a82e36; }"
-
-        for btn in [btn_fl, btn_fwd, btn_fr, btn_rot_l, btn_rot_r, btn_bl, btn_rev, btn_br]:
+        for btn in [btn_fwd, btn_rev, btn_rot_l, btn_rot_r]:
             btn.setStyleSheet(btn_style)
             btn.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         btn_stop.setStyleSheet(btn_stop_style)
@@ -1061,36 +1034,18 @@ class MainWindow(QMainWindow):
         btn_rot_r.pressed.connect(lambda: self.set_teleop_cmd(0.0, -1.0))
         btn_rot_r.released.connect(self.stop_teleop_cmd)
 
-        btn_fl.pressed.connect(lambda: self.set_teleop_cmd(1.0, -1.0))
-        btn_fl.released.connect(self.stop_teleop_cmd)
-
-        btn_fr.pressed.connect(lambda: self.set_teleop_cmd(1.0, 1.0))
-        btn_fr.released.connect(self.stop_teleop_cmd)
-
-        btn_bl.pressed.connect(lambda: self.set_teleop_cmd(-1.0, 1.0))
-        btn_bl.released.connect(self.stop_teleop_cmd)
-
-        btn_br.pressed.connect(lambda: self.set_teleop_cmd(-1.0, -1.0))
-        btn_br.released.connect(self.stop_teleop_cmd)
-
         btn_stop.clicked.connect(self.stop_teleop_cmd)
 
-        grid.addWidget(btn_fl, 0, 0)
         grid.addWidget(btn_fwd, 0, 1)
-        grid.addWidget(btn_fr, 0, 2)
-
         grid.addWidget(btn_rot_l, 1, 0)
         grid.addWidget(btn_stop, 1, 1)
         grid.addWidget(btn_rot_r, 1, 2)
-
-        grid.addWidget(btn_bl, 2, 0)
         grid.addWidget(btn_rev, 2, 1)
-        grid.addWidget(btn_br, 2, 2)
 
         teleop_layout.addLayout(grid)
 
-        key_tip = QLabel("⌨️ 熱鍵: i(前) ,(後) j(左) l(右) u(左前) o(右前) m(左後) .(右後) k(停)")
-        key_tip.setStyleSheet("font-size: 11px; color: #9BCEC1; margin-top: 2px;")
+        key_tip = QLabel("⌨️ 鍵盤熱鍵：方向鍵 ↑ ↓ ← → 移動 | 空白鍵 (Space) 煞車")
+        key_tip.setStyleSheet("font-size: 11px; color: #9BCEC1; margin-top: 4px; font-weight: bold;")
         teleop_layout.addWidget(key_tip)
 
         sidebar_layout.addWidget(self.teleop_box)
