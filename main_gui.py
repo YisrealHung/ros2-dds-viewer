@@ -739,9 +739,15 @@ class MainWindow(QMainWindow):
         self.activateWindow()
         self.setFocus()
 
+    def _on_linear_speed_changed(self, val: float):
+        self.current_linear_speed = val
+
+    def _on_angular_speed_changed(self, val: float):
+        self.current_angular_speed = val
+
     def set_teleop_cmd(self, linear_ratio: float, angular_ratio: float):
-        lin_speed = self.spin_linear_speed.value() * linear_ratio
-        ang_speed = self.spin_angular_speed.value() * angular_ratio
+        lin_speed = getattr(self, 'current_linear_speed', 0.35) * linear_ratio
+        ang_speed = getattr(self, 'current_angular_speed', 0.50) * angular_ratio
         self.active_cmd_vel = (lin_speed, ang_speed)
         if not self.teleop_timer.isActive():
             self.teleop_timer.start(100)
@@ -985,18 +991,20 @@ class MainWindow(QMainWindow):
         self.spin_linear_speed = QDoubleSpinBox()
         self.spin_linear_speed.setRange(0.05, 2.0)
         self.spin_linear_speed.setSingleStep(0.05)
-        self.spin_linear_speed.setValue(0.25)
+        self.spin_linear_speed.setValue(self.current_linear_speed)
         self.spin_linear_speed.setSuffix(" m/s")
         self.spin_linear_speed.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self.spin_linear_speed.valueChanged.connect(self._on_linear_speed_changed)
         speed_row.addWidget(self.spin_linear_speed)
 
         speed_row.addWidget(QLabel("角速:"))
         self.spin_angular_speed = QDoubleSpinBox()
         self.spin_angular_speed.setRange(0.1, 3.0)
         self.spin_angular_speed.setSingleStep(0.1)
-        self.spin_angular_speed.setValue(0.50)
+        self.spin_angular_speed.setValue(self.current_angular_speed)
         self.spin_angular_speed.setSuffix(" rad/s")
         self.spin_angular_speed.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self.spin_angular_speed.valueChanged.connect(self._on_angular_speed_changed)
         speed_row.addWidget(self.spin_angular_speed)
         teleop_layout.addLayout(speed_row)
 
