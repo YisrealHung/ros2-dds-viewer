@@ -771,19 +771,19 @@ class MainWindow(QMainWindow):
                 event.accept()
                 return
             elif key == Qt.Key.Key_U:
-                self.set_teleop_cmd(linear_ratio=1.0, angular_ratio=1.0)
-                event.accept()
-                return
-            elif key == Qt.Key.Key_O:
                 self.set_teleop_cmd(linear_ratio=1.0, angular_ratio=-1.0)
                 event.accept()
                 return
+            elif key == Qt.Key.Key_O:
+                self.set_teleop_cmd(linear_ratio=1.0, angular_ratio=1.0)
+                event.accept()
+                return
             elif key == Qt.Key.Key_M:
-                self.set_teleop_cmd(linear_ratio=-1.0, angular_ratio=1.0)
+                self.set_teleop_cmd(linear_ratio=-1.0, angular_ratio=-1.0)
                 event.accept()
                 return
             elif key == Qt.Key.Key_Period:
-                self.set_teleop_cmd(linear_ratio=-1.0, angular_ratio=-1.0)
+                self.set_teleop_cmd(linear_ratio=-1.0, angular_ratio=1.0)
                 event.accept()
                 return
             elif key in (Qt.Key.Key_K, Qt.Key.Key_Space):
@@ -994,6 +994,7 @@ class MainWindow(QMainWindow):
         self.spin_linear_speed.setSingleStep(0.05)
         self.spin_linear_speed.setValue(0.25)
         self.spin_linear_speed.setSuffix(" m/s")
+        self.spin_linear_speed.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         speed_row.addWidget(self.spin_linear_speed)
 
         speed_row.addWidget(QLabel("角速:"))
@@ -1002,6 +1003,7 @@ class MainWindow(QMainWindow):
         self.spin_angular_speed.setSingleStep(0.1)
         self.spin_angular_speed.setValue(0.50)
         self.spin_angular_speed.setSuffix(" rad/s")
+        self.spin_angular_speed.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         speed_row.addWidget(self.spin_angular_speed)
         teleop_layout.addLayout(speed_row)
 
@@ -1026,7 +1028,9 @@ class MainWindow(QMainWindow):
 
         for btn in [btn_fl, btn_fwd, btn_fr, btn_rot_l, btn_rot_r, btn_bl, btn_rev, btn_br]:
             btn.setStyleSheet(btn_style)
+            btn.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         btn_stop.setStyleSheet(btn_stop_style)
+        btn_stop.setFocusPolicy(Qt.FocusPolicy.NoFocus)
 
         # Button signals
         btn_fwd.pressed.connect(lambda: self.set_teleop_cmd(1.0, 0.0))
@@ -1041,16 +1045,16 @@ class MainWindow(QMainWindow):
         btn_rot_r.pressed.connect(lambda: self.set_teleop_cmd(0.0, -1.0))
         btn_rot_r.released.connect(self.stop_teleop_cmd)
 
-        btn_fl.pressed.connect(lambda: self.set_teleop_cmd(1.0, 1.0))
+        btn_fl.pressed.connect(lambda: self.set_teleop_cmd(1.0, -1.0))
         btn_fl.released.connect(self.stop_teleop_cmd)
 
-        btn_fr.pressed.connect(lambda: self.set_teleop_cmd(1.0, -1.0))
+        btn_fr.pressed.connect(lambda: self.set_teleop_cmd(1.0, 1.0))
         btn_fr.released.connect(self.stop_teleop_cmd)
 
-        btn_bl.pressed.connect(lambda: self.set_teleop_cmd(-1.0, 1.0))
+        btn_bl.pressed.connect(lambda: self.set_teleop_cmd(-1.0, -1.0))
         btn_bl.released.connect(self.stop_teleop_cmd)
 
-        btn_br.pressed.connect(lambda: self.set_teleop_cmd(-1.0, -1.0))
+        btn_br.pressed.connect(lambda: self.set_teleop_cmd(-1.0, 1.0))
         btn_br.released.connect(self.stop_teleop_cmd)
 
         btn_stop.clicked.connect(self.stop_teleop_cmd)
