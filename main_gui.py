@@ -738,6 +738,7 @@ class MainWindow(QMainWindow):
 
         if mode == AppMode.MAPPING:
             # 🗺️ SLAM Mapping mode: Hide navigation UI panels & auto-unlock initial pose lock
+            self.title_lbl.setText("ROS 2 DDS & SLAM Controller")
             self.nav_tools_box.setVisible(False)
             self.wpt_box.setVisible(False)
             self.viewport.user_initial_pose_set = True
@@ -756,12 +757,14 @@ class MainWindow(QMainWindow):
             self.add_log_message("系統已切換至 🗺️ SLAM 建圖模式 (自動開啟全圖層實時繪製，隱藏導航控制項)", "#9BCEC1")
 
         else: # 🚀 AppMode.NAVIGATION
+            self.title_lbl.setText("ROS 2 DDS & Nav2 Controller")
             self.nav_tools_box.setVisible(True)
             self.wpt_box.setVisible(True)
 
             # Enforce localization lock state
             self._update_initial_localization_lock(self.viewport.user_initial_pose_set)
             self.add_log_message("系統已切換至 🚀 Nav2 導航模式 (顯示 2D Pose & Waypoint 多點巡航控制面板)", "#67A2C5")
+
 
         self.update_ui_state()
 
@@ -890,11 +893,11 @@ class MainWindow(QMainWindow):
         sidebar.setMaximumWidth(360)
 
         # Header Title
-        title_lbl = QLabel("ROS 2 DDS & Nav2 Controller")
-        title_lbl.setStyleSheet("font-size: 17px; font-weight: bold; color: #00d2ff;")
+        self.title_lbl = QLabel("ROS 2 DDS & Nav2 Controller")
+        self.title_lbl.setStyleSheet("font-size: 17px; font-weight: bold; color: #00d2ff;")
         subtitle_lbl = QLabel("Standalone Windows LAN Tool (No ROS Install)")
         subtitle_lbl.setStyleSheet("font-size: 11px; color: #8890a0; margin-bottom: 6px;")
-        sidebar_layout.addWidget(title_lbl)
+        sidebar_layout.addWidget(self.title_lbl)
         sidebar_layout.addWidget(subtitle_lbl)
 
         # 1. Nav2 Real-Time Status Badge
