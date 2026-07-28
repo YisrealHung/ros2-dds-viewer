@@ -14,7 +14,12 @@ if errorlevel 1 (
     )
 )
 
+echo Checking and configuring Windows Firewall for ROS 2 DDS ports (7400-7600 UDP)...
+netsh advfirewall firewall add rule name="ROS2_DDS_UDP_In" dir=in action=allow protocol=UDP localport=7400-7600 >nul 2>&1
+netsh advfirewall firewall add rule name="ROS2_DDS_UDP_Out" dir=out action=allow protocol=UDP localport=7400-7600 >nul 2>&1
+
 echo Starting ROS 2 DDS Viewer on Windows...
 python main_gui.py
 if errorlevel 1 pause
+
 
