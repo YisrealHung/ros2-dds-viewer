@@ -33,8 +33,16 @@ if not os.path.exists(XML_PATH):
         f.write("""<CycloneDDS xmlns="https://cdds.io/config">
   <Domain id="any">
     <General>
+      <NetworkInterfaceAddress>192.168.50.218</NetworkInterfaceAddress>
       <AllowMulticast>true</AllowMulticast>
     </General>
+    <Discovery>
+      <Peers>
+        <Peer Address="192.168.50.1"/>
+      </Peers>
+      <ParticipantIndex>auto</ParticipantIndex>
+      <MaxAutoParticipantIndex>100</MaxAutoParticipantIndex>
+    </Discovery>
   </Domain>
 </CycloneDDS>""")
 
