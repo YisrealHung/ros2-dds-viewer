@@ -165,6 +165,8 @@ class DDSPublisher:
         self.writer_cmd_vel_be: Optional[DataWriter] = None
         self.writer_cmd_vel_teleop: Optional[DataWriter] = None
         self.writer_cmd_vel_teleop_be: Optional[DataWriter] = None
+        self.writer_cmd_vel_nav: Optional[DataWriter] = None
+        self.writer_cmd_vel_nav_be: Optional[DataWriter] = None
         self._init_publisher()
 
     def _init_publisher(self):
@@ -214,26 +216,27 @@ class DDSPublisher:
             topic_init = Topic(self.dp, 'rt/initialpose', PoseWithCovarianceStamped)
             self.writer_init = DataWriter(self.dp, topic_init, qos=qos_vol)
 
-            # Topic 6: /cmd_vel & /cmd_vel_teleop (Reliable & BestEffort for universal robot support)
+            # Topic 6: /cmd_vel, /cmd_vel_teleop, /cmd_vel_nav (BestEffort QoS for TurtleBot3 & ROS 2 motor controllers)
             topic_cmd_vel = Topic(self.dp, 'rt/cmd_vel', Twist)
-            self.writer_cmd_vel = DataWriter(self.dp, topic_cmd_vel, qos=qos_vol)
-            self.writer_cmd_vel_be = DataWriter(self.dp, topic_cmd_vel, qos=qos_be)
+            self.writer_cmd_vel = DataWriter(self.dp, topic_cmd_vel, qos=qos_be)
 
             topic_cmd_vel_teleop = Topic(self.dp, 'rt/cmd_vel_teleop', Twist)
-            self.writer_cmd_vel_teleop = DataWriter(self.dp, topic_cmd_vel_teleop, qos=qos_vol)
-            self.writer_cmd_vel_teleop_be = DataWriter(self.dp, topic_cmd_vel_teleop, qos=qos_be)
+            self.writer_cmd_vel_teleop = DataWriter(self.dp, topic_cmd_vel_teleop, qos=qos_be)
 
-            print(f"[DDS Publisher] Native DataWriters created for /goal_pose, /navigate_to_pose, /follow_waypoints, /navigate_through_poses, /initialpose, /cmd_vel, /cmd_vel_teleop on Domain {self.domain_id}")
+            topic_cmd_vel_nav = Topic(self.dp, 'rt/cmd_vel_nav', Twist)
+            self.writer_cmd_vel_nav = DataWriter(self.dp, topic_cmd_vel_nav, qos=qos_be)
+
+            print(f"[DDS Publisher] Native DataWriters created with BestEffort QoS for /cmd_vel, /cmd_vel_teleop, /cmd_vel_nav on Domain {self.domain_id}")
         except Exception as e:
             print(f"[DDS Publisher Error] {e}")
 
     def publish_cmd_vel(self, linear_x: float, angular_z: float, linear_y: float = 0.0):
-        """Publish /cmd_vel and /cmd_vel_teleop (Twist) to control robot movement."""
+        """Publish /cmd_vel, /cmd_vel_teleop, and /cmd_vel_nav (Twist) to control robot movement."""
         msg = Twist(
             linear=Vector3(x=float(linear_x), y=float(linear_y), z=0.0),
             angular=Vector3(x=0.0, y=0.0, z=float(angular_z))
         )
-        for w in (self.writer_cmd_vel, self.writer_cmd_vel_be, self.writer_cmd_vel_teleop, self.writer_cmd_vel_teleop_be):
+        for w in (self.writer_cmd_vel, self.writer_cmd_vel_teleop, self.writer_cmd_vel_nav):
             if w:
                 try:
                     w.write(msg)

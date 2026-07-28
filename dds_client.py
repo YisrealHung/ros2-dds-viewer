@@ -225,6 +225,11 @@ class DDSListenerThread(threading.Thread):
                 Policy.Durability.Volatile
             )
 
+            qos_rel_vol = Qos(
+                Policy.Reliability.Reliable(max_blocking_time=10000000),
+                Policy.Durability.Volatile
+            )
+
             # Topics
             topic_scan = Topic(dp, 'rt/scan', LaserScanMsg)
             reader_scan = DataReader(dp, topic_scan, qos=qos_scan)
@@ -232,10 +237,12 @@ class DDSListenerThread(threading.Thread):
             topic_map = Topic(dp, 'rt/map', OccupancyGridMsg)
             reader_map_transient = DataReader(dp, topic_map, qos=qos_map)
             reader_map_volatile = DataReader(dp, topic_map, qos=qos_scan)
+            reader_map_rel_vol = DataReader(dp, topic_map, qos=qos_rel_vol)
 
             topic_map_updates = Topic(dp, 'rt/map_updates', OccupancyGridUpdate)
             reader_map_updates1 = DataReader(dp, topic_map_updates, qos=qos_scan)
             reader_map_updates2 = DataReader(dp, topic_map_updates, qos=qos_map)
+            reader_map_updates3 = DataReader(dp, topic_map_updates, qos=qos_rel_vol)
 
             topic_gcost1 = Topic(dp, 'rt/global_costmap/costmap', OccupancyGridMsg)
             reader_gcost1 = DataReader(dp, topic_gcost1, qos=qos_map)
@@ -298,8 +305,10 @@ class DDSListenerThread(threading.Thread):
                 ("/scan", reader_scan, "sensor_msgs/msg/LaserScan"),
                 ("/map", reader_map_transient, "nav_msgs/msg/OccupancyGrid"),
                 ("/map", reader_map_volatile, "nav_msgs/msg/OccupancyGrid"),
+                ("/map", reader_map_rel_vol, "nav_msgs/msg/OccupancyGrid"),
                 ("/map_updates", reader_map_updates1, "map_msgs/msg/OccupancyGridUpdate"),
                 ("/map_updates", reader_map_updates2, "map_msgs/msg/OccupancyGridUpdate"),
+                ("/map_updates", reader_map_updates3, "map_msgs/msg/OccupancyGridUpdate"),
                 ("/amcl_pose", reader_amcl, "geometry_msgs/msg/PoseWithCovarianceStamped"),
                 ("/global_costmap/costmap", reader_gcost1, "nav_msgs/msg/OccupancyGrid"),
                 ("/global_costmap/costmap_raw", reader_gcost2, "nav_msgs/msg/OccupancyGrid"),

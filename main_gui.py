@@ -753,40 +753,41 @@ class MainWindow(QMainWindow):
 
     def keyPressEvent(self, event):
         if self.app_mode == AppMode.MAPPING:
+            txt = event.text().lower()
             key = event.key()
-            if key == Qt.Key.Key_I:
+            if txt == 'i' or key == Qt.Key.Key_I:
                 self.set_teleop_cmd(linear_ratio=1.0, angular_ratio=0.0)
                 event.accept()
                 return
-            elif key == Qt.Key.Key_Comma:
+            elif txt == ',' or key == Qt.Key.Key_Comma:
                 self.set_teleop_cmd(linear_ratio=-1.0, angular_ratio=0.0)
                 event.accept()
                 return
-            elif key == Qt.Key.Key_J:
+            elif txt == 'j' or key == Qt.Key.Key_J:
                 self.set_teleop_cmd(linear_ratio=0.0, angular_ratio=1.0)
                 event.accept()
                 return
-            elif key == Qt.Key.Key_L:
+            elif txt == 'l' or key == Qt.Key.Key_L:
                 self.set_teleop_cmd(linear_ratio=0.0, angular_ratio=-1.0)
                 event.accept()
                 return
-            elif key == Qt.Key.Key_U:
+            elif txt == 'u' or key == Qt.Key.Key_U:
                 self.set_teleop_cmd(linear_ratio=1.0, angular_ratio=-1.0)
                 event.accept()
                 return
-            elif key == Qt.Key.Key_O:
+            elif txt == 'o' or key == Qt.Key.Key_O:
                 self.set_teleop_cmd(linear_ratio=1.0, angular_ratio=1.0)
                 event.accept()
                 return
-            elif key == Qt.Key.Key_M:
-                self.set_teleop_cmd(linear_ratio=-1.0, angular_ratio=-1.0)
-                event.accept()
-                return
-            elif key == Qt.Key.Key_Period:
+            elif txt == 'm' or key == Qt.Key.Key_M:
                 self.set_teleop_cmd(linear_ratio=-1.0, angular_ratio=1.0)
                 event.accept()
                 return
-            elif key in (Qt.Key.Key_K, Qt.Key.Key_Space):
+            elif txt == '.' or key == Qt.Key.Key_Period:
+                self.set_teleop_cmd(linear_ratio=-1.0, angular_ratio=-1.0)
+                event.accept()
+                return
+            elif txt in ('k', ' ') or key in (Qt.Key.Key_K, Qt.Key.Key_Space):
                 self.stop_teleop_cmd()
                 event.accept()
                 return
@@ -795,9 +796,12 @@ class MainWindow(QMainWindow):
     def keyReleaseEvent(self, event):
         if self.app_mode == AppMode.MAPPING:
             if not event.isAutoRepeat():
+                txt = event.text().lower()
                 key = event.key()
-                if key in (Qt.Key.Key_I, Qt.Key.Key_Comma, Qt.Key.Key_J, Qt.Key.Key_L,
-                           Qt.Key.Key_U, Qt.Key.Key_O, Qt.Key.Key_M, Qt.Key.Key_Period):
+                if txt in ('i', ',', 'j', 'l', 'u', 'o', 'm', '.') or key in (
+                    Qt.Key.Key_I, Qt.Key.Key_Comma, Qt.Key.Key_J, Qt.Key.Key_L,
+                    Qt.Key.Key_U, Qt.Key.Key_O, Qt.Key.Key_M, Qt.Key.Key_Period
+                ):
                     self.stop_teleop_cmd()
                     event.accept()
                     return
@@ -1051,10 +1055,10 @@ class MainWindow(QMainWindow):
         btn_fr.pressed.connect(lambda: self.set_teleop_cmd(1.0, 1.0))
         btn_fr.released.connect(self.stop_teleop_cmd)
 
-        btn_bl.pressed.connect(lambda: self.set_teleop_cmd(-1.0, -1.0))
+        btn_bl.pressed.connect(lambda: self.set_teleop_cmd(-1.0, 1.0))
         btn_bl.released.connect(self.stop_teleop_cmd)
 
-        btn_br.pressed.connect(lambda: self.set_teleop_cmd(-1.0, 1.0))
+        btn_br.pressed.connect(lambda: self.set_teleop_cmd(-1.0, -1.0))
         btn_br.released.connect(self.stop_teleop_cmd)
 
         btn_stop.clicked.connect(self.stop_teleop_cmd)
