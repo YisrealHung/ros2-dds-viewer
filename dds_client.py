@@ -183,6 +183,16 @@ class OccupancyGridMsg(IdlStruct, typename='nav_msgs::msg::dds_::OccupancyGrid_'
     info: MapMetaData
     data: sequence[int8]
 
+@dataclass
+class OccupancyGridUpdate(IdlStruct, typename='map_msgs::msg::dds_::OccupancyGridUpdate_'):
+    header: Header
+    x: int32
+    y: int32
+    width: uint32
+    height: uint32
+    data: sequence[int8]
+
+
 
 class DDSListenerThread(threading.Thread):
     def __init__(self, domain_id: int = 0, callback: Optional[Callable] = None):
@@ -220,7 +230,12 @@ class DDSListenerThread(threading.Thread):
             reader_scan = DataReader(dp, topic_scan, qos=qos_scan)
 
             topic_map = Topic(dp, 'rt/map', OccupancyGridMsg)
-            reader_map = DataReader(dp, topic_map, qos=qos_map)
+            reader_map_transient = DataReader(dp, topic_map, qos=qos_map)
+            reader_map_volatile = DataReader(dp, topic_map, qos=qos_scan)
+
+            topic_map_updates = Topic(dp, 'rt/map_updates', OccupancyGridUpdate)
+            reader_map_updates1 = DataReader(dp, topic_map_updates, qos=qos_scan)
+            reader_map_updates2 = DataReader(dp, topic_map_updates, qos=qos_map)
 
             topic_gcost1 = Topic(dp, 'rt/global_costmap/costmap', OccupancyGridMsg)
             reader_gcost1 = DataReader(dp, topic_gcost1, qos=qos_map)
@@ -281,7 +296,10 @@ class DDSListenerThread(threading.Thread):
 
             readers = [
                 ("/scan", reader_scan, "sensor_msgs/msg/LaserScan"),
-                ("/map", reader_map, "nav_msgs/msg/OccupancyGrid"),
+                ("/map", reader_map_transient, "nav_msgs/msg/OccupancyGrid"),
+                ("/map", reader_map_volatile, "nav_msgs/msg/OccupancyGrid"),
+                ("/map_updates", reader_map_updates1, "map_msgs/msg/OccupancyGridUpdate"),
+                ("/map_updates", reader_map_updates2, "map_msgs/msg/OccupancyGridUpdate"),
                 ("/amcl_pose", reader_amcl, "geometry_msgs/msg/PoseWithCovarianceStamped"),
                 ("/global_costmap/costmap", reader_gcost1, "nav_msgs/msg/OccupancyGrid"),
                 ("/global_costmap/costmap_raw", reader_gcost2, "nav_msgs/msg/OccupancyGrid"),
@@ -416,6 +434,19 @@ class DDSListenerThread(threading.Thread):
                 "type": msg_type,
                 "header": {"frame_id": sample.header.frame_id},
                 "points_3d": np.array(path_pts, dtype=np.float32) if len(path_pts) > 0 else np.array([], dtype=np.float32)
+            }
+
+        elif "OccupancyGridUpdate" in msg_type:
+            raw_data = np.array(sample.data, dtype=np.int8)
+            frame_id = getattr(sample.header, 'frame_id', 'map') if hasattr(sample, 'header') else 'map'
+            parsed_msg = {
+                "type": msg_type,
+                "header": {"frame_id": frame_id},
+                "x": int(sample.x),
+                "y": int(sample.y),
+                "width": int(sample.width),
+                "height": int(sample.height),
+                "data": raw_data
             }
 
         elif "OccupancyGrid" in msg_type:

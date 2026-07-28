@@ -754,23 +754,39 @@ class MainWindow(QMainWindow):
     def keyPressEvent(self, event):
         if self.app_mode == AppMode.MAPPING:
             key = event.key()
-            if key in (Qt.Key.Key_W, Qt.Key.Key_Up):
+            if key == Qt.Key.Key_I:
                 self.set_teleop_cmd(linear_ratio=1.0, angular_ratio=0.0)
                 event.accept()
                 return
-            elif key in (Qt.Key.Key_S, Qt.Key.Key_Down):
+            elif key == Qt.Key.Key_Comma:
                 self.set_teleop_cmd(linear_ratio=-1.0, angular_ratio=0.0)
                 event.accept()
                 return
-            elif key in (Qt.Key.Key_A, Qt.Key.Key_Left):
+            elif key == Qt.Key.Key_J:
                 self.set_teleop_cmd(linear_ratio=0.0, angular_ratio=1.0)
                 event.accept()
                 return
-            elif key in (Qt.Key.Key_D, Qt.Key.Key_Right):
+            elif key == Qt.Key.Key_L:
                 self.set_teleop_cmd(linear_ratio=0.0, angular_ratio=-1.0)
                 event.accept()
                 return
-            elif key == Qt.Key.Key_Space:
+            elif key == Qt.Key.Key_U:
+                self.set_teleop_cmd(linear_ratio=1.0, angular_ratio=1.0)
+                event.accept()
+                return
+            elif key == Qt.Key.Key_O:
+                self.set_teleop_cmd(linear_ratio=1.0, angular_ratio=-1.0)
+                event.accept()
+                return
+            elif key == Qt.Key.Key_M:
+                self.set_teleop_cmd(linear_ratio=-1.0, angular_ratio=1.0)
+                event.accept()
+                return
+            elif key == Qt.Key.Key_Period:
+                self.set_teleop_cmd(linear_ratio=-1.0, angular_ratio=-1.0)
+                event.accept()
+                return
+            elif key in (Qt.Key.Key_K, Qt.Key.Key_Space):
                 self.stop_teleop_cmd()
                 event.accept()
                 return
@@ -780,8 +796,8 @@ class MainWindow(QMainWindow):
         if self.app_mode == AppMode.MAPPING:
             if not event.isAutoRepeat():
                 key = event.key()
-                if key in (Qt.Key.Key_W, Qt.Key.Key_S, Qt.Key.Key_A, Qt.Key.Key_D,
-                           Qt.Key.Key_Up, Qt.Key.Key_Down, Qt.Key.Key_Left, Qt.Key.Key_Right):
+                if key in (Qt.Key.Key_I, Qt.Key.Key_Comma, Qt.Key.Key_J, Qt.Key.Key_L,
+                           Qt.Key.Key_U, Qt.Key.Key_O, Qt.Key.Key_M, Qt.Key.Key_Period):
                     self.stop_teleop_cmd()
                     event.accept()
                     return
@@ -993,17 +1009,17 @@ class MainWindow(QMainWindow):
         grid = QGridLayout()
         grid.setSpacing(4)
 
-        btn_fl = QPushButton("↖ 左前 (W+A)")
-        btn_fwd = QPushButton("⬆ 前進 (W)")
-        btn_fr = QPushButton("↗ 右前 (W+D)")
+        btn_fl = QPushButton("↖ 左前 (u)")
+        btn_fwd = QPushButton("⬆ 前進 (i)")
+        btn_fr = QPushButton("↗ 右前 (o)")
 
-        btn_rot_l = QPushButton("⟲ 左轉 (A)")
-        btn_stop = QPushButton("🛑 煞車 (SPACE)")
-        btn_rot_r = QPushButton("⟳ 右轉 (D)")
+        btn_rot_l = QPushButton("⟲ 左轉 (j)")
+        btn_stop = QPushButton("🛑 煞車 (k)")
+        btn_rot_r = QPushButton("⟳ 右轉 (l)")
 
-        btn_bl = QPushButton("↙ 左後")
-        btn_rev = QPushButton("⬇ 後退 (S)")
-        btn_br = QPushButton("↘ 右後")
+        btn_bl = QPushButton("↙ 左後 (m)")
+        btn_rev = QPushButton("⬇ 後退 (,) ")
+        btn_br = QPushButton("↘ 右後 (.)")
 
         btn_style = "QPushButton { background-color: #243444; color: #FFEBD3; font-weight: bold; padding: 7px 2px; font-size: 11px; border-radius: 4px; } QPushButton:hover { background-color: #32475c; } QPushButton:pressed { background-color: #67A2C5; color: white; }"
         btn_stop_style = "QPushButton { background-color: #8c242b; color: white; font-weight: bold; padding: 7px 2px; font-size: 11px; border-radius: 4px; } QPushButton:hover { background-color: #a82e36; }"
@@ -1053,7 +1069,7 @@ class MainWindow(QMainWindow):
 
         teleop_layout.addLayout(grid)
 
-        key_tip = QLabel("⌨️ 亦可使用鍵盤 W / A / S / D 鍵操控")
+        key_tip = QLabel("⌨️ 熱鍵: i(前) ,(後) j(左) l(右) u(左前) o(右前) m(左後) .(右後) k(停)")
         key_tip.setStyleSheet("font-size: 11px; color: #9BCEC1; margin-top: 2px;")
         teleop_layout.addWidget(key_tip)
 
@@ -1530,9 +1546,25 @@ class MainWindow(QMainWindow):
                 self.viewport.auto_fit_static_map()
                 self.map_auto_fitted = True
                 gh, gw = msg["data"].shape
-                self.add_log_message(f"🗺️ [靜態地圖] 成功載入 Nav2 /map 地圖 ({gw}x{gh} 像素, 解析度 {msg['resolution']}m/px)", "#00d2ff")
+                self.add_log_message(f"🗺️ [地圖] 成功載入 /map 地圖 ({gw}x{gh} 像素, 解析度 {msg['resolution']}m/px)", "#00d2ff")
 
             self.viewport.update()
+
+        elif topic_name == "/map_updates":
+            if self.viewport.static_map_msg and "data" in self.viewport.static_map_msg:
+                try:
+                    ux, uy = msg["x"], msg["y"]
+                    uw, uh = msg["width"], msg["height"]
+                    u_data = msg["data"]
+                    if len(u_data) == uw * uh:
+                        patch_2d = u_data.reshape((uh, uw))
+                        gh, gw = self.viewport.static_map_msg["data"].shape
+                        if uy + uh <= gh and ux + uw <= gw:
+                            self.viewport.static_map_msg["data"][uy:uy+uh, ux:ux+uw] = patch_2d
+                            self.viewport.static_map_pixmap = occupancy_grid_to_qpixmap(self.viewport.static_map_msg["data"], layer_type="STATIC")
+                            self.viewport.update()
+                except Exception:
+                    pass
 
         elif topic_name in ("/global_costmap/costmap", "/global_costmap/costmap_raw"):
             self.viewport.global_costmap_msg = msg
