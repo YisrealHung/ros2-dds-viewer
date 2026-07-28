@@ -29,7 +29,7 @@ from PyQt6.QtGui import (
 from PyQt6.QtWidgets import (
     QApplication, QMainWindow, QWidget, QHBoxLayout, QVBoxLayout,
     QLabel, QPushButton, QSpinBox, QSlider, QCheckBox, QListWidget, QListWidgetItem,
-    QGroupBox, QSplitter, QStatusBar, QMessageBox, QComboBox
+    QGroupBox, QSplitter, QStatusBar, QMessageBox, QComboBox, QDialog
 )
 
 from dds_client import DDSListenerThread
@@ -41,6 +41,69 @@ class InteractionMode:
     INITIAL_POSE = "2D Pose Estimate"
     GOAL_POSE = "Nav2 Goal"
     ADD_WAYPOINT = "Add Waypoint"
+
+
+class AppMode:
+    NAVIGATION = "🚀 Nav2 導航模式 (Navigation)"
+    MAPPING = "🗺️ SLAM 建圖模式 (Mapping)"
+
+
+class ModeSelectionDialog(QDialog):
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setWindowTitle("ROS 2 DDS Viewer - 選擇運行模式")
+        self.setFixedSize(540, 310)
+        self.selected_mode = AppMode.NAVIGATION
+
+        self.setStyleSheet("""
+            QDialog { background-color: #15171c; }
+            QLabel { color: #FFEBD3; font-family: 'Segoe UI', sans-serif; }
+            QPushButton { border-radius: 6px; padding: 12px; font-weight: bold; font-size: 13px; text-align: left; }
+        """)
+
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(24, 20, 24, 20)
+
+        title = QLabel("🤖 請選擇 ROS 2 系統運行模式")
+        title.setStyleSheet("font-size: 17px; font-weight: bold; color: #67A2C5; margin-bottom: 2px;")
+        layout.addWidget(title)
+
+        subtitle = QLabel("軟體將根據您的選擇自動調整 UI 控制面板與姿態初始化策略：")
+        subtitle.setStyleSheet("font-size: 12px; color: #8890a0; margin-bottom: 14px;")
+        layout.addWidget(subtitle)
+
+        # Nav Button
+        btn_nav = QPushButton("🚀 Nav2 導航模式 (Navigation Mode)\n   └ 具備 2D Pose 定位初始化鎖定、單點目標與 Waypoint 多點巡航控制面板")
+        btn_nav.setStyleSheet("""
+            QPushButton {
+                background-color: #172738; color: #67A2C5; border: 1px solid #295573;
+            }
+            QPushButton:hover {
+                background-color: #1d354d; border: 1px solid #67A2C5;
+            }
+        """)
+        btn_nav.clicked.connect(lambda: self._select_mode(AppMode.NAVIGATION))
+        layout.addWidget(btn_nav)
+
+        layout.addSpacing(8)
+
+        # Mapping Button
+        btn_map = QPushButton("🗺️ SLAM 建圖模式 (Mapping Mode)\n   └ 無須定位初始化鎖定，即時繪製 SLAM 動態地圖、雷達點雲與姿態")
+        btn_map.setStyleSheet("""
+            QPushButton {
+                background-color: #192b25; color: #9BCEC1; border: 1px solid #235445;
+            }
+            QPushButton:hover {
+                background-color: #213c34; border: 1px solid #9BCEC1;
+            }
+        """)
+        btn_map.clicked.connect(lambda: self._select_mode(AppMode.MAPPING))
+        layout.addWidget(btn_map)
+
+    def _select_mode(self, mode):
+        self.selected_mode = mode
+        self.accept()
+
 
 
 def occupancy_grid_to_qpixmap(grid_data: np.ndarray, layer_type: str) -> QPixmap:
@@ -638,11 +701,12 @@ class Viewport3D(QWidget):
 
 
 class MainWindow(QMainWindow):
-    def __init__(self):
+    def __init__(self, initial_mode: str = AppMode.NAVIGATION):
         super().__init__()
         self.setWindowTitle("ROS 2 DDS Viewer & Nav2 Controller (Standalone Windows)")
         self.resize(1350, 850)
 
+        self.app_mode = initial_mode
         self.dds_thread = None
         self.dds_pub = DDSPublisher(domain_id=0)
 
@@ -657,8 +721,50 @@ class MainWindow(QMainWindow):
 
         self.setup_ui()
         self.setup_timer()
-        self._update_initial_localization_lock(False)  # Force Lock All Buttons on Startup!
+        self.apply_app_mode(self.app_mode)
         self.toggle_dds_listener()
+
+    def on_app_mode_changed(self, mode_text: str):
+        self.apply_app_mode(mode_text)
+
+    def apply_app_mode(self, mode: str):
+        self.app_mode = mode
+
+        self.combo_app_mode.blockSignals(True)
+        idx = self.combo_app_mode.findText(mode)
+        if idx >= 0:
+            self.combo_app_mode.setCurrentIndex(idx)
+        self.combo_app_mode.blockSignals(False)
+
+        if mode == AppMode.MAPPING:
+            # 🗺️ SLAM Mapping mode: Hide navigation UI panels & auto-unlock initial pose lock
+            self.nav_tools_box.setVisible(False)
+            self.wpt_box.setVisible(False)
+            self.viewport.user_initial_pose_set = True
+
+            # Enable layer checkboxes for dynamic visual updates
+            self.chk_footprint.setEnabled(True)
+            self.chk_global_costmap.setEnabled(True)
+            self.chk_local_costmap.setEnabled(True)
+            self.chk_nav_path.setEnabled(True)
+
+            self.lbl_nav_status.setText("🗺️ [SLAM 建圖模式] 動態地圖與雷達點雲實時更新中")
+            self.lbl_nav_status.setStyleSheet("""
+                font-size: 12px; font-weight: bold; padding: 6px; border-radius: 5px;
+                background-color: #1c2e27; color: #9BCEC1; border: 1px solid #28a745;
+            """)
+            self.add_log_message("系統已切換至 🗺️ SLAM 建圖模式 (自動開啟全圖層實時繪製，隱藏導航控制項)", "#9BCEC1")
+
+        else: # 🚀 AppMode.NAVIGATION
+            self.nav_tools_box.setVisible(True)
+            self.wpt_box.setVisible(True)
+
+            # Enforce localization lock state
+            self._update_initial_localization_lock(self.viewport.user_initial_pose_set)
+            self.add_log_message("系統已切換至 🚀 Nav2 導航模式 (顯示 2D Pose & Waypoint 多點巡航控制面板)", "#67A2C5")
+
+        self.update_ui_state()
+
 
     def _update_initial_localization_lock(self, is_completed: bool):
         """
@@ -739,6 +845,8 @@ class MainWindow(QMainWindow):
 
     def _on_amcl_pose_check_timeout(self):
         """Prompt operator if /amcl_pose was not received automatically after 8 seconds."""
+        if self.app_mode == AppMode.MAPPING:
+            return
         if not self.amcl_pose_received and not getattr(self.viewport, 'user_initial_pose_set', False):
             self.lbl_nav_status.setText("[UNLOCALIZED] 📍 未讀取到 /amcl_pose，請點擊 2D Pose Estimate 手動設定")
             self.lbl_nav_status.setStyleSheet("""
@@ -749,6 +857,7 @@ class MainWindow(QMainWindow):
                 "💡 [提示] 未偵測到 /amcl_pose 數據。請操作員點擊「📍 2D Pose Estimate」在地圖畫出機器人初始位置。",
                 "#ffb030"
             )
+
 
     def setup_ui(self):
         self.setStyleSheet("""
@@ -802,8 +911,16 @@ class MainWindow(QMainWindow):
         sidebar_layout.addWidget(status_box)
 
         # 2. DDS Domain & Fixed Frame Config
-        conn_box = QGroupBox("Global Options & Fixed Frame")
+        conn_box = QGroupBox("Global Options & Mode")
         conn_layout = QVBoxLayout(conn_box)
+
+        mode_row = QHBoxLayout()
+        mode_row.addWidget(QLabel("運行模式:"))
+        self.combo_app_mode = QComboBox()
+        self.combo_app_mode.addItems([AppMode.NAVIGATION, AppMode.MAPPING])
+        self.combo_app_mode.currentTextChanged.connect(self.on_app_mode_changed)
+        mode_row.addWidget(self.combo_app_mode)
+        conn_layout.addLayout(mode_row)
 
         frame_row = QHBoxLayout()
         frame_row.addWidget(QLabel("Fixed Frame:"))
@@ -864,8 +981,8 @@ class MainWindow(QMainWindow):
         sidebar_layout.addWidget(map_layers_box)
 
         # 4. Nav2 & AMCL Tool Picker Box
-        nav_tools_box = QGroupBox("Interactive 3D Tools")
-        nav_tools_layout = QVBoxLayout(nav_tools_box)
+        self.nav_tools_box = QGroupBox("Interactive 3D Tools")
+        nav_tools_layout = QVBoxLayout(self.nav_tools_box)
 
         self.btn_mode_init_pose = QPushButton("📍 2D Pose Estimate (/initialpose)")
         self.btn_mode_init_pose.setCheckable(True)
@@ -885,11 +1002,11 @@ class MainWindow(QMainWindow):
         self.btn_cancel_nav.clicked.connect(self.cancel_navigation_task)
         nav_tools_layout.addWidget(self.btn_cancel_nav)
 
-        sidebar_layout.addWidget(nav_tools_box)
+        sidebar_layout.addWidget(self.nav_tools_box)
 
         # 5. Nav2 Multi-Point Waypoint Queue Box (Server Managed)
-        wpt_box = QGroupBox("Nav2 Server Multi-Point (伺服器端巡航)")
-        wpt_layout = QVBoxLayout(wpt_box)
+        self.wpt_box = QGroupBox("Nav2 Server Multi-Point (伺服器端巡航)")
+        wpt_layout = QVBoxLayout(self.wpt_box)
 
         self.wpt_list_widget = QListWidget()
         self.wpt_list_widget.setMaximumHeight(125)
@@ -924,7 +1041,8 @@ class MainWindow(QMainWindow):
         action_btn_row.addWidget(self.btn_start_through_poses)
         wpt_layout.addLayout(action_btn_row)
 
-        sidebar_layout.addWidget(wpt_box)
+        sidebar_layout.addWidget(self.wpt_box)
+
 
         splitter.addWidget(sidebar)
 
@@ -1310,9 +1428,15 @@ def auto_check_and_setup_firewall():
 def main():
     auto_check_and_setup_firewall()
     app = QApplication(sys.argv)
-    win = MainWindow()
+
+    dlg = ModeSelectionDialog()
+    if dlg.exec() != QDialog.DialogCode.Accepted:
+        sys.exit(0)
+
+    win = MainWindow(initial_mode=dlg.selected_mode)
     win.show()
     sys.exit(app.exec())
 
 if __name__ == "__main__":
     main()
+
