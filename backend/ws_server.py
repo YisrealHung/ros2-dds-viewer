@@ -33,11 +33,15 @@ class WebSocketServer:
         port: int = 9090,
         dds_publisher=None,
         dds_engine=None,
+        init_callback=None,
+        network_ips=None,
     ):
         self.host = host
         self.port = port
         self.publisher = dds_publisher
         self.engine = dds_engine
+        self.init_callback = init_callback
+        self.network_ips = network_ips or ["auto"]
         self.clients: Set[WebSocketServerProtocol] = set()
         self.msg_queue: asyncio.Queue = asyncio.Queue(maxsize=512)
 
@@ -79,8 +83,16 @@ class WebSocketServer:
         remote = ws.remote_address
         print(f"[WSServer] Client connected: {remote}  (total={len(self.clients)})")
 
-        # Send a welcome/state message
-        await self._send_one(ws, {"type": "connected", "server": "ros2-dds-viewer Backend"})
+        if self.engine is None:
+            # Send initialization request
+            await self._send_one(ws, {
+                "type": "init_request", 
+                "ips": self.network_ips,
+                "server": "ros2-dds-viewer Backend"
+            })
+        else:
+            # Send a welcome/state message
+            await self._send_one(ws, {"type": "connected", "server": "ros2-dds-viewer Backend"})
 
         # Replay TF frames if available
         if self.engine and self.engine.tf_tree:
@@ -126,7 +138,27 @@ class WebSocketServer:
             return
 
         action = cmd.get("cmd", "")
+        
+        # Intercept init_dds command
+        if action == "init_dds" and self.engine is None and self.init_callback is not None:
+            ip = cmd.get("ip", "auto")
+            peer = cmd.get("peer", "192.168.50.1")
+            print(f"[WSServer] Received init_dds: IP={ip}, Peer={peer}")
+            # Call the init callback which returns (engine, publisher)
+            self.engine, self.publisher = self.init_callback(ip, peer)
+            if self.engine:
+                self.engine.set_queue(self.msg_queue)
+                self.engine.start()
+                # Broadcast that we are now connected
+                for client in list(self.clients):
+                    await self._send_one(client, {"type": "connected", "server": "ros2-dds-viewer Backend"})
+            return
+
         pub = self.publisher
+        
+        # Block other commands if not initialized
+        if self.engine is None or pub is None:
+            return
 
         try:
             if action == "publish_initial_pose" and pub:

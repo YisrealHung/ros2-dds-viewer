@@ -94,7 +94,12 @@ const App = (() => {
   // ── Message dispatch ──────────────────────────────────────────────────
   function _dispatch(msg) {
     switch (msg.type) {
+      case 'init_request':
+        Controls.onInitRequest(msg.ips);
+        break;
+
       case 'connected':
+        Controls.log('Backend connected. DDS Engine ready.', 'success');
         break;
 
       case 'map':

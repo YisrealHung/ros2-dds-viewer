@@ -34,23 +34,31 @@ if getattr(sys, 'frozen', False):
 else:
     BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
-XML_PATH = os.path.join(BASE_DIR, "dds_config.xml")
-if not os.path.exists(XML_PATH):
+def configure_dds(network_ip="auto", peer_ip="192.168.50.1"):
+    XML_PATH = os.path.join(BASE_DIR, "dds_config.xml")
+    
+    if network_ip == "auto":
+        interface_xml = "<NetworkInterfaceAddress>auto</NetworkInterfaceAddress>"
+    else:
+        interface_xml = f'<Interfaces><NetworkInterface address="{network_ip}"/></Interfaces>'
+
     with open(XML_PATH, "w", encoding="utf-8") as f:
-        f.write("""<CycloneDDS xmlns="https://cdds.io/config">
+        f.write(f"""<CycloneDDS xmlns="https://cdds.io/config">
   <Domain id="any">
     <General>
-      <NetworkInterfaceAddress>auto</NetworkInterfaceAddress>
+      {interface_xml}
       <AllowMulticast>true</AllowMulticast>
     </General>
     <Discovery>
+      <Peers>
+        <Peer Address="{peer_ip}"/>
+      </Peers>
       <ParticipantIndex>auto</ParticipantIndex>
       <MaxAutoParticipantIndex>100</MaxAutoParticipantIndex>
     </Discovery>
   </Domain>
 </CycloneDDS>""")
-
-os.environ["CYCLONEDDS_URI"] = XML_PATH
+    os.environ["CYCLONEDDS_URI"] = XML_PATH
 
 import cyclonedds
 from cyclonedds.domain import DomainParticipant

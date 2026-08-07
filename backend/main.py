@@ -108,29 +108,38 @@ def main():
 
     # 3. DDS Engine + Publisher
     try:
-        from dds_engine import DDSEngine
+        from dds_engine import DDSEngine, configure_dds
         from dds_publisher import DDSPublisher
 
         loop = asyncio.new_event_loop()
         asyncio.set_event_loop(loop)
 
-        engine = DDSEngine(domain_id=args.domain, loop=loop)
-        publisher = DDSPublisher(domain_id=args.domain)
+        # Get local IPs
+        import socket
+        try:
+            local_ips = socket.gethostbyname_ex(socket.gethostname())[2]
+        except Exception:
+            local_ips = []
+        network_ips = ["auto"] + [ip for ip in local_ips if ip != "127.0.0.1"]
+
+        def init_callback(network_ip, peer_ip):
+            print(f"[Main] Configuring DDS with IP={network_ip}, Peer={peer_ip}")
+            configure_dds(network_ip=network_ip, peer_ip=peer_ip)
+            engine = DDSEngine(domain_id=args.domain, loop=loop)
+            publisher = DDSPublisher(domain_id=args.domain)
+            print(f"[Main] DDS Engine initialized on Domain {args.domain}")
+            return engine, publisher
 
         # 4. WebSocket server
         from ws_server import WebSocketServer
         ws_srv = WebSocketServer(
             host="127.0.0.1",
             port=args.ws_port,
-            dds_publisher=publisher,
-            dds_engine=engine,
+            init_callback=init_callback,
+            network_ips=network_ips,
         )
 
-        # 5. Start DDS engine thread
-        engine.start()
-        print(f"[Main] DDS Engine started on Domain {args.domain}")
-
-        # 6. Open browser
+        # 5. Open browser
         url = f"http://127.0.0.1:{args.http_port}/"
         if not args.no_browser:
             def _open_browser():

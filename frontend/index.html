@@ -14,17 +14,28 @@
 ═══════════════════════════════════════════════════ -->
 <div id="mode-dialog-overlay">
   <div id="mode-dialog" role="dialog" aria-modal="true" aria-labelledby="dialog-title">
-    <h2 id="dialog-title">⚡ ros2-dds-viewer — 選擇運行模式</h2>
-    <p>軟體將根據您的選擇自動調整 UI 控制面板與姿態初始化策略：</p>
+    <h2 id="dialog-title">⚡ ros2-dds-viewer — 系統啟動設定</h2>
+    <p>請先設定網路介面與模式，系統將據此初始化通訊並調整 UI 面板：</p>
 
-    <button id="btn-mode-nav" class="mode-btn nav" type="button">
-      <span class="mode-title">🚀 Nav2 導航模式 (Navigation Mode)</span>
-      <span class="mode-desc">具備 2D Pose 定位初始化鎖定、單點目標與 Waypoint 多點巡航控制面板。對應 RViz2 完整導航功能。</span>
-    </button>
+    <div class="network-settings" style="margin-bottom: 20px; background: rgba(0,0,0,0.2); padding: 15px; border-radius: 8px;">
+      <label for="network-select" style="display: block; margin-bottom: 8px; font-weight: 500; color: #cbd5e1;">本機網路介面 (Local Interface)</label>
+      <select id="network-select" style="width: 100%; padding: 10px; margin-bottom: 15px; background: #1e293b; border: 1px solid #334155; color: #fff; border-radius: 6px; font-size: 14px;">
+        <option value="auto">auto (自動尋找預設網卡)</option>
+      </select>
+      <div style="font-size: 12px; color: #94a3b8; margin-top: -10px; margin-bottom: 15px;">※ 若有兩張以上網卡同時連線（如 Wi-Fi + 有線），強烈建議手動指定。</div>
+
+      <label for="peer-input" style="display: block; margin-bottom: 8px; font-weight: 500; color: #cbd5e1;">目標機器人 IP (Peer Address)</label>
+      <input type="text" id="peer-input" value="192.168.50.1" style="width: 100%; padding: 10px; background: #1e293b; border: 1px solid #334155; color: #fff; border-radius: 6px; font-size: 14px; box-sizing: border-box;">
+    </div>
 
     <button id="btn-mode-slam" class="mode-btn slam" type="button">
       <span class="mode-title">🗺️ SLAM 建圖模式 (Mapping Mode)</span>
       <span class="mode-desc">無須定位初始化鎖定，即時繪製 SLAM 動態地圖、雷達點雲與姿態。支援鍵盤方向鍵 /cmd_vel 控制。</span>
+    </button>
+
+    <button id="btn-mode-nav" class="mode-btn nav" type="button">
+      <span class="mode-title">🚀 Nav2 導航模式 (Navigation Mode)</span>
+      <span class="mode-desc">具備 2D Pose 定位初始化鎖定、單點目標與 Waypoint 多點巡航控制面板。對應 RViz2 完整導航功能。</span>
     </button>
   </div>
 </div>

@@ -31,12 +31,10 @@ const Controls = (() => {
   function _bindEvents() {
     // Mode dialog
     document.getElementById('btn-mode-nav').addEventListener('click', () => {
-      _applyMode('navigation');
-      _closeDialog();
+      _initDdsAndApplyMode('navigation');
     });
     document.getElementById('btn-mode-slam').addEventListener('click', () => {
-      _applyMode('slam');
-      _closeDialog();
+      _initDdsAndApplyMode('slam');
     });
 
     // App mode combo
@@ -233,6 +231,20 @@ const Controls = (() => {
   }
 
   // ── App mode ───────────────────────────────────────────────────────────
+  function _initDdsAndApplyMode(mode) {
+    const ip = document.getElementById('network-select').value;
+    const peer = document.getElementById('peer-input').value || '192.168.50.1';
+    
+    // Send init command to backend
+    if (sendCommand) {
+      sendCommand({ cmd: 'init_dds', mode: mode, ip: ip, peer: peer });
+      log(`Initialize DDS requested on ${ip} (Peer: ${peer})`, 'info');
+    }
+    
+    _applyMode(mode);
+    _closeDialog();
+  }
+
   function _applyMode(mode) {
     appMode = mode;
     const isSLAM = mode === 'slam';
@@ -413,6 +425,24 @@ const Controls = (() => {
     }
   }
 
+  // ── Network Init ───────────────────────────────────────────────────────
+  function onInitRequest(ips) {
+    const select = document.getElementById('network-select');
+    if (!select) return;
+    
+    select.innerHTML = '';
+    ips.forEach(ip => {
+      const opt = document.createElement('option');
+      opt.value = ip;
+      if (ip === 'auto') {
+        opt.textContent = 'auto (自動尋找預設網卡)';
+      } else {
+        opt.textContent = ip;
+      }
+      select.appendChild(opt);
+    });
+  }
+
   // ── Public API ────────────────────────────────────────────────────────
   return {
     init,
@@ -422,6 +452,7 @@ const Controls = (() => {
     updateFrameCombo,
     onNavStatus,
     onAmclPose,
+    onInitRequest,
     get appMode() { return appMode; },
     get isLocalized() { return isLocalized; },
   };

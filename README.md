@@ -1,119 +1,76 @@
-# reRViz2 — ROS 2 DDS Viewer (Frontend/Backend Edition)
+# ros2-dds-viewer
 
-> 前後端分離架構重構版，通訊更穩定，效能更高，視覺更現代
+> 一個輕量級、免安裝 ROS 2 的 Windows 獨立瀏覽器，專為 ROS 2 導航 (Nav2) 與建圖 (SLAM) 設計。
 
----
-
-## 快速啟動
-
-```bash
-# 方法 1: 直接雙擊
-start.bat
-
-# 方法 2: 命令列
-cd backend
-python main.py
-
-# 方法 3: 指定選項
-python backend/main.py --domain 0 --ws-port 9090 --http-port 8080
-```
-
-程式啟動後會自動開啟瀏覽器至 `http://127.0.0.1:8080/`
+基於 CycloneDDS 開發的 `ros2-dds-viewer` 允許您在**完全沒有安裝 ROS 2** 的 Windows 電腦上，直接透過瀏覽器監控與控制您的 ROS 2 機器人。
 
 ---
 
-## 依賴套件
+## 🌟 主要特色
 
-```bash
-pip install cyclonedds websockets pillow
-```
-
-- `cyclonedds` — ROS 2 DDS 通訊引擎（必須）
-- `websockets`  — WebSocket 後端伺服器（必須）
-- `pillow`      — PNG 圖片編碼，地圖傳輸（建議）
-
----
-
-## 架構說明
-
-```
-reRViz2/
-├── backend/          # Python 後端
-│   ├── main.py       # 主入口，啟動所有服務
-│   ├── dds_engine.py # CycloneDDS 監聽引擎
-│   ├── dds_publisher.py # DDS 發佈（Nav2 命令）
-│   ├── ws_server.py  # WebSocket 服務器
-│   ├── tf_tree.py    # TF 座標樹
-│   └── dds_config.xml # DDS 網路設定
-│
-├── frontend/         # Web 前端
-│   ├── index.html    # 主頁面
-│   ├── css/style.css # Cinema Dark 設計系統
-│   └── js/
-│       ├── renderer.js  # Canvas 2D 地圖渲染器
-│       ├── controls.js  # 控制面板邏輯
-│       └── app.js       # WebSocket + 訊息路由
-│
-└── start.bat         # Windows 一鍵啟動
-```
+- **完全獨立運作**：打包成單一 `.exe` 執行檔，免除複雜的 Python 與 ROS 2 環境設定。
+- **動態網路選擇**：內建智慧型啟動介面，直接在網頁上下拉選擇您的網卡 (IP) 與目標機器人，不再需要手動編輯設定檔！
+- **雙模式架構**：
+  - **Nav2 導航模式**：支援 2D Pose 初始定位鎖定、單點目標 (Goal Pose) 與多點巡航 (Waypoint Follower)。
+  - **SLAM 建圖模式**：無需初始定位，即時繪製動態地圖、雷達點雲，並支援鍵盤方向鍵直接控制機器人移動 (`/cmd_vel`)。
+- **現代化介面**：使用純 HTML5 Canvas 渲染，流暢且不吃資源的深色 Cinema UI。
 
 ---
 
-## 功能列表
+## ⚠️ 系統需求與前置作業
 
-| 功能 | Topic / Action | 支援 |
-|------|---------------|------|
+這支程式運行在 Windows 系統上，底層依賴於網路封包攔截技術來實現高效的 DDS 通訊。因此您**必須安裝 Npcap**：
+
+1. 請至 Npcap 官方網站下載：[https://npcap.com/#download](https://npcap.com/#download)
+2. 執行安裝程式，**安裝過程請保持預設選項即可**。
+3. 若您的防火牆跳出警告，請務必允許 `ros2-dds-viewer.exe` 存取私人/公用網路。
+
+---
+
+## 🚀 快速啟動
+
+1. 直接雙擊資料夾內的 **`ros2-dds-viewer.exe`**。
+2. 程式將開啟一個黑色的背景終端機視窗，並**自動在您的瀏覽器中打開操作網頁**。
+3. 在網頁的「系統啟動設定」對話框中：
+   - 選擇您的**本機網路介面** (如果您同時連著 Wi-Fi 與機器人的區域網路，請務必手動選擇對應的 IP)。
+   - 確認**目標機器人 IP** (預設為 `192.168.50.1`)。
+4. 點選 **「Nav2 導航模式」** 或 **「SLAM 建圖模式」**，系統即會自動產生 DDS 設定並連線至機器人！
+5. 不使用時，您可以直接關閉黑色的終端機視窗來結束程式。
+
+---
+
+## 📡 支援的 ROS 2 主題與動作
+
+| 種類 | Topic / Action Name | 支援 |
+|------|--------------------|------|
 | Static Map | `/map` | ✅ |
-| SLAM 動態地圖更新 | `/map_updates` | ✅ |
-| LiDAR 點雲 | `/scan` | ✅ |
+| SLAM Updates | `/map_updates` | ✅ |
+| LiDAR Scan | `/scan` | ✅ |
 | Robot Footprint | `/local_costmap/published_footprint` | ✅ |
 | Global Costmap | `/global_costmap/costmap` | ✅ |
 | Local Costmap | `/local_costmap/costmap` | ✅ |
-| Nav2 Path | `/plan`, `/path`, `/received_global_plan` | ✅ |
-| 2D Pose Estimate | `/initialpose` | ✅ |
-| Nav2 Goal | `/goal_pose` + `/navigate_to_pose` | ✅ |
-| Waypoint Following | `/follow_waypoints` | ✅ |
-| Nav Through Poses | `/navigate_through_poses` | ✅ |
-| Cancel Navigation | Action Cancel Goal | ✅ |
-| Teleop /cmd_vel | `/cmd_vel`, `/cmd_vel_teleop` | ✅ |
+| Path / Plan | `/plan`, `/path`, `/received_global_plan` | ✅ |
+| Initial Pose | `/initialpose` | ✅ |
+| Nav2 Goal | `/goal_pose` + `/navigate_to_pose` (Action) | ✅ |
+| Waypoint Follow | `/follow_waypoints` (Action) | ✅ |
+| Teleop | `/cmd_vel` | ✅ |
 | TF Tree | `/tf`, `/tf_static` | ✅ |
 | AMCL Pose | `/amcl_pose` | ✅ |
 
 ---
 
-## DDS 設定 (`backend/dds_config.xml`)
+## 💻 開發者與架構說明
 
-編輯此檔案設定網路介面：
+本專案採用前後端分離架構，並透過 PyInstaller 打包為獨立執行檔：
 
-```xml
-<CycloneDDS xmlns="https://cdds.io/config">
-  <Domain id="any">
-    <General>
-      <!-- 設定您的網路介面 IP -->
-      <NetworkInterfaceAddress>192.168.50.218</NetworkInterfaceAddress>
-      <AllowMulticast>true</AllowMulticast>
-    </General>
-    <Discovery>
-      <Peers>
-        <Peer Address="192.168.50.1"/>
-      </Peers>
-    </Discovery>
-  </Domain>
-</CycloneDDS>
+- **Backend (Python)**：使用 `cyclonedds-python` 直接解析 RTPS 封包，維持完整的 TF Tree 並監聽所有 Topic，再透過 `websockets` 將資料轉發給前端。
+- **Frontend (Web)**：使用 Vanilla JS 與 Canvas 2D API 進行高速渲染，無需任何前端框架。
+
+如果您希望自行修改源碼並重新編譯：
+```bash
+cd backend
+# 安裝依賴
+pip install cyclonedds websockets pillow
+# 重新打包
+python -m PyInstaller --noconfirm --onefile --console --add-data "..\frontend;frontend" --collect-all cyclonedds --name "ros2-dds-viewer" main.py
 ```
-
----
-
-## 原版對比
-
-| 特性 | 原版 (PyQt6) | reRViz2 (前後端) |
-|------|-------------|-----------------|
-| 通訊穩定性 | ⚠️ 跨執行緒 UI 呼叫 | ✅ asyncio Queue + WS |
-| UI 渲染 | PyQt6 paintEvent | ✅ Canvas 2D RAF |
-| 依賴 | PyQt6 (GPL) | ✅ 僅 Python 標準庫 + 小套件 |
-| 遠端存取 | ❌ 僅本機 | ✅ 任何設備的瀏覽器 |
-| 設計 | 基本 Qt 樣式 | ✅ Cinema Dark Glassmorphism |
-
----
-
-*reRViz2 — Refactored with Frontend/Backend Architecture*
