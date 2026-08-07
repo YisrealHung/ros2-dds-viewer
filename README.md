@@ -1,63 +1,119 @@
-﻿# ROS 2 DDS 3D Viewer & Nav2 Multi-Point Controller 🤖
+# reRViz2 — ROS 2 DDS Viewer (Frontend/Backend Edition)
 
-![License: GPLv3](https://img.shields.io/badge/License-GPLv3-blue.svg)
-![Python](https://img.shields.io/badge/Python-3.10%2B-brightgreen.svg)
-![Platform](https://img.shields.io/badge/Platform-Windows%20Native-0078D6.svg)
-![UI](https://img.shields.io/badge/UI-PyQt6-blue.svg)
-
-全 Windows 原生免安裝 ROS 2 3D 地圖視覺化與 Nav2 多點導航控制系統。
+> 前後端分離架構重構版，通訊更穩定，效能更高，視覺更現代
 
 ---
 
-## ✨ 核心特色 (Key Features)
+## 快速啟動
 
-- ⚡ **開機「秒產生、零延遲」瞬間加載**：
-  - 精確對齊 Nav2 官方廣播 Topic `/local_costmap/published_footprint`，徹底解決 DDS 死鎖空等待。
-  - 無阻塞 QoS 策略（10ms Max Blocking），地圖與點雲在 10 毫秒內瞬間完成匹配解包。
-- 🎛️ **RViz2 對標雙 Action 導航控制**：
-  - **`🚩 Waypoint Following` (`/follow_waypoints`)**：對應 RViz2 *Start Waypoint Following*，抵達每點停頓執行關聯任務。
-  - **`🚀 Nav Through Poses` (`/navigate_through_poses`)**：對應 RViz2 *Start Nav Through Poses*，連續平滑通過各 Waypoint 不停頓。
-  - **`🎯 Nav2 Goal` (`/goal_pose` & `/navigate_to_pose`)**：單點目標姿態下達與即時取消。
-- 🛡️ **開路自動檢查與開通 Windows 防火牆**：
-  軟體啟動時自動靜默檢查並開通 DDS UDP Port (`7400-7600`)，無須手動設定防火牆。
-- 📦 **免安裝綠色軟體 (Standalone Executable)**：
-  直接下載雙擊 `dist\ROS2_DDS_Viewer\ROS2_DDS_Viewer.exe` 即可開箱即用，無需安裝 Python、ROS 2 或任何開發環境。
-- 🌐 **跨 DDS 廠商 100% 通用**：
-  採用外置通用配置文件 `dds_config.xml`，不論實體機器人端使用的是 **FastDDS** 還是 **CycloneDDS**，皆能無縫雙向連線！
+```bash
+# 方法 1: 直接雙擊
+start.bat
 
----
+# 方法 2: 命令列
+cd backend
+python main.py
 
-## 🚀 使用方法 (Usage Guide)
+# 方法 3: 指定選項
+python backend/main.py --domain 0 --ws-port 9090 --http-port 8080
+```
 
-1. 下載本專案中的 `dist\ROS2_DDS_Viewer\` 資料夾。
-2. 雙擊裡面的 **`ROS2_DDS_Viewer.exe`** 即可直接運行軟體！
-3. （可選）同級目錄下的 `dds_config.xml` 為通用配置文件，如遇特殊多網卡環境可以記事本打開編輯 IP。
+程式啟動後會自動開啟瀏覽器至 `http://127.0.0.1:8080/`
 
 ---
 
-## ⚙️ 系統網路與 Topic 規格 (ROS 2 Specs)
+## 依賴套件
 
-| 功能話題 (Topic / Action) | ROS 2 訊息類型 (Message Type) | 預設 QoS Profile |
-| :--- | :--- | :--- |
-| `/scan` | `sensor_msgs/msg/LaserScan` | BestEffort + Volatile |
-| `/map` | `nav_msgs/msg/OccupancyGrid` | Reliable + TransientLocal |
-| `/local_costmap/published_footprint` | `geometry_msgs/msg/PolygonStamped` | BestEffort + Volatile |
-| `/navigate_to_pose` | `nav2_msgs/action/NavigateToPose` | Reliable + Volatile |
-| `/follow_waypoints` | `nav2_msgs/action/FollowWaypoints` | Reliable + Volatile |
-| `/navigate_through_poses` | `nav2_msgs/action/NavigateThroughPoses` | Reliable + Volatile |
+```bash
+pip install cyclonedds websockets pillow
+```
 
----
-
-## 📜 授權條款與合規聲明 (License & Open Source Compliance)
-
-本專案採用 **[GNU General Public License v3.0 (GPLv3)](LICENSE)** 自由開源授權協議。
-
-### 開源說明：
-本專案使用了 **PyQt6** 作為圖形介面框架。由於 PyQt6 採用 **GPLv3 授權**，依據 GNU GPLv3 條款要求，本專案完整原始碼以 **GPLv3** 免費開源提供給社群使用與改進。
-
-您可以自由下載、修改與再發布本專案，唯再發布之衍生作品亦須依據 GPLv3 條款保持開源。
+- `cyclonedds` — ROS 2 DDS 通訊引擎（必須）
+- `websockets`  — WebSocket 後端伺服器（必須）
+- `pillow`      — PNG 圖片編碼，地圖傳輸（建議）
 
 ---
 
-*Developed with ❤️ by **Gemini 3.6 Flash** for ROS 2 Robotics Community.*
+## 架構說明
 
+```
+reRViz2/
+├── backend/          # Python 後端
+│   ├── main.py       # 主入口，啟動所有服務
+│   ├── dds_engine.py # CycloneDDS 監聽引擎
+│   ├── dds_publisher.py # DDS 發佈（Nav2 命令）
+│   ├── ws_server.py  # WebSocket 服務器
+│   ├── tf_tree.py    # TF 座標樹
+│   └── dds_config.xml # DDS 網路設定
+│
+├── frontend/         # Web 前端
+│   ├── index.html    # 主頁面
+│   ├── css/style.css # Cinema Dark 設計系統
+│   └── js/
+│       ├── renderer.js  # Canvas 2D 地圖渲染器
+│       ├── controls.js  # 控制面板邏輯
+│       └── app.js       # WebSocket + 訊息路由
+│
+└── start.bat         # Windows 一鍵啟動
+```
+
+---
+
+## 功能列表
+
+| 功能 | Topic / Action | 支援 |
+|------|---------------|------|
+| Static Map | `/map` | ✅ |
+| SLAM 動態地圖更新 | `/map_updates` | ✅ |
+| LiDAR 點雲 | `/scan` | ✅ |
+| Robot Footprint | `/local_costmap/published_footprint` | ✅ |
+| Global Costmap | `/global_costmap/costmap` | ✅ |
+| Local Costmap | `/local_costmap/costmap` | ✅ |
+| Nav2 Path | `/plan`, `/path`, `/received_global_plan` | ✅ |
+| 2D Pose Estimate | `/initialpose` | ✅ |
+| Nav2 Goal | `/goal_pose` + `/navigate_to_pose` | ✅ |
+| Waypoint Following | `/follow_waypoints` | ✅ |
+| Nav Through Poses | `/navigate_through_poses` | ✅ |
+| Cancel Navigation | Action Cancel Goal | ✅ |
+| Teleop /cmd_vel | `/cmd_vel`, `/cmd_vel_teleop` | ✅ |
+| TF Tree | `/tf`, `/tf_static` | ✅ |
+| AMCL Pose | `/amcl_pose` | ✅ |
+
+---
+
+## DDS 設定 (`backend/dds_config.xml`)
+
+編輯此檔案設定網路介面：
+
+```xml
+<CycloneDDS xmlns="https://cdds.io/config">
+  <Domain id="any">
+    <General>
+      <!-- 設定您的網路介面 IP -->
+      <NetworkInterfaceAddress>192.168.50.218</NetworkInterfaceAddress>
+      <AllowMulticast>true</AllowMulticast>
+    </General>
+    <Discovery>
+      <Peers>
+        <Peer Address="192.168.50.1"/>
+      </Peers>
+    </Discovery>
+  </Domain>
+</CycloneDDS>
+```
+
+---
+
+## 原版對比
+
+| 特性 | 原版 (PyQt6) | reRViz2 (前後端) |
+|------|-------------|-----------------|
+| 通訊穩定性 | ⚠️ 跨執行緒 UI 呼叫 | ✅ asyncio Queue + WS |
+| UI 渲染 | PyQt6 paintEvent | ✅ Canvas 2D RAF |
+| 依賴 | PyQt6 (GPL) | ✅ 僅 Python 標準庫 + 小套件 |
+| 遠端存取 | ❌ 僅本機 | ✅ 任何設備的瀏覽器 |
+| 設計 | 基本 Qt 樣式 | ✅ Cinema Dark Glassmorphism |
+
+---
+
+*reRViz2 — Refactored with Frontend/Backend Architecture*
