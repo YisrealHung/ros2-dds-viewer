@@ -1,5 +1,5 @@
 """
-reRViz2 DDS Engine — Refactored from dds_client.py
+ros2-dds-viewer DDS Engine — Refactored from dds_client.py
 Async-compatible DDS listener using CycloneDDS native C engine.
 Messages are placed into an asyncio-safe queue for WebSocket broadcasting.
 

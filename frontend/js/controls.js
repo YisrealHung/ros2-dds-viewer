@@ -1,5 +1,5 @@
 /**
- * reRViz2 — Controls Panel Logic
+ * ros2-dds-viewer — Controls Panel Logic
  * Manages all UI control interactions:
  *  - Mode selection (Nav2 / SLAM)
  *  - Localization lock state

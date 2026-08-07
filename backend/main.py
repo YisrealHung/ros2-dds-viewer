@@ -1,5 +1,5 @@
 """
-reRViz2 — Main Entry Point
+ros2-dds-viewer — Main Entry Point
 
 Starts:
   1. HTTP server (serves frontend/ static files)
@@ -23,9 +23,15 @@ import subprocess
 import ctypes
 from pathlib import Path
 
-# ── Path setup ────────────────────────────────────────────────────────────────
-BASE_DIR = Path(__file__).parent
-FRONTEND_DIR = BASE_DIR.parent / "frontend"
+# ── Path setup (Supports PyInstaller) ──────────────────────────────────────
+if getattr(sys, 'frozen', False) and hasattr(sys, '_MEIPASS'):
+    # When packaged by PyInstaller, the base directory is _MEIPASS
+    BASE_DIR = Path(sys._MEIPASS) / "backend"
+    FRONTEND_DIR = Path(sys._MEIPASS) / "frontend"
+else:
+    # Normal Python execution
+    BASE_DIR = Path(__file__).parent
+    FRONTEND_DIR = BASE_DIR.parent / "frontend"
 
 sys.path.insert(0, str(BASE_DIR))
 
@@ -78,7 +84,7 @@ def auto_check_and_setup_firewall():
 
 # ── Main ──────────────────────────────────────────────────────────────────────
 def main():
-    parser = argparse.ArgumentParser(description="reRViz2 Backend")
+    parser = argparse.ArgumentParser(description="ros2-dds-viewer Backend")
     parser.add_argument("--domain", type=int, default=0, help="ROS_DOMAIN_ID (default: 0)")
     parser.add_argument("--ws-port", type=int, default=9090, help="WebSocket port (default: 9090)")
     parser.add_argument("--http-port", type=int, default=8080, help="HTTP port (default: 8080)")
@@ -86,7 +92,7 @@ def main():
     args = parser.parse_args()
 
     print("=" * 60)
-    print("  reRViz2 — ROS 2 DDS Viewer (Frontend/Backend Edition)")
+    print("  ros2-dds-viewer — ROS 2 DDS Viewer (Frontend/Backend Edition)")
     print("=" * 60)
 
     # 1. Firewall

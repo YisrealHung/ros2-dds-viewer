@@ -1,5 +1,5 @@
 """
-reRViz2 DDS Publisher — Refactored from dds_publisher.py
+ros2-dds-viewer DDS Publisher — Refactored from dds_publisher.py
 Handles all outgoing ROS 2 messages over CycloneDDS.
 """
 

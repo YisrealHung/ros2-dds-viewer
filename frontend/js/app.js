@@ -1,5 +1,5 @@
 /**
- * reRViz2 — Main Application Controller
+ * ros2-dds-viewer — Main Application Controller
  * Manages WebSocket connection, message routing, and app lifecycle.
  *
  * Architecture:
@@ -27,7 +27,7 @@ const App = (() => {
     Renderer.init(canvas);
     Controls.init(_sendCommand);
 
-    Controls.log('reRViz2 initialized — connecting to backend...', 'info');
+    Controls.log('ros2-dds-viewer initialized — connecting to backend...', 'info');
     _connect();
 
     // HUD refresh

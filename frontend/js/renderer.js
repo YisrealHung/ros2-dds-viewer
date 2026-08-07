@@ -1,5 +1,5 @@
 /**
- * reRViz2 — Canvas 2D Map Renderer
+ * ros2-dds-viewer — Canvas 2D Map Renderer
  * Renders all map layers, LiDAR scan, footprint, nav path,
  * waypoints, and interactive overlays onto a single <canvas>.
  *

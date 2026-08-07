@@ -1,5 +1,5 @@
 """
-reRViz2 WebSocket Server
+ros2-dds-viewer WebSocket Server
 Manages bidirectional communication between DDS Engine and Web Frontend.
 
 - Broadcasts DDS messages to all connected frontend clients
@@ -80,7 +80,7 @@ class WebSocketServer:
         print(f"[WSServer] Client connected: {remote}  (total={len(self.clients)})")
 
         # Send a welcome/state message
-        await self._send_one(ws, {"type": "connected", "server": "reRViz2 Backend"})
+        await self._send_one(ws, {"type": "connected", "server": "ros2-dds-viewer Backend"})
 
         # Replay TF frames if available
         if self.engine and self.engine.tf_tree:
