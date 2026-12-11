@@ -1,0 +1,27 @@
+[package]
+name = "ros2-dds-viewer"
+version = "5.0.0"
+edition = "2024"
+description = "Standalone Windows ROS 2 map viewer and Nav2 controller (no ROS install needed)"
+license = "GPL-3.0-only"
+
+[dependencies]
+anyhow = "1.0.105"
+crossbeam-channel = "0.5.17"
+eframe = "0.38.0"
+egui = "0.38.0"
+env_logger = "0.11.13"
+if-addrs = "0.16.0"
+log = "0.4.35"
+mio = { version = "1.2.5", features = ["os-poll"] }
+# mio_06 is left out: it pulls in the deprecated net2 crate.
+ros2-client = { version = "0.12.1", default-features = false, features = ["dds", "jazzy", "mio_1"] }
+rustdds = "0.15.1"
+serde = { version = "1.0.230", features = ["derive"] }
+serde-big-array = "0.5.1"
+smol = "2.0.2"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = true

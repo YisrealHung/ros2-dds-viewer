@@ -1,63 +1,117 @@
-﻿# ROS 2 DDS 3D Viewer & Nav2 Multi-Point Controller 🤖
+# ROS 2 DDS Viewer & Nav2 Controller（Rust 版）
 
 ![License: GPLv3](https://img.shields.io/badge/License-GPLv3-blue.svg)
-![Python](https://img.shields.io/badge/Python-3.10%2B-brightgreen.svg)
-![Platform](https://img.shields.io/badge/Platform-Windows%20Native-0078D6.svg)
-![UI](https://img.shields.io/badge/UI-PyQt6-blue.svg)
+![Rust](https://img.shields.io/badge/Rust-2024-orange.svg)
+![Platform](https://img.shields.io/badge/Platform-Windows-0078D6.svg)
+![UI](https://img.shields.io/badge/UI-egui-blue.svg)
 
-全 Windows 原生免安裝 ROS 2 3D 地圖視覺化與 Nav2 多點導航控制系統。
+在 Windows 上直接看 ROS 2 機器人的地圖、雷射、costmap、路徑，並下達 Nav2 導航和遙控指令。
+**不需要安裝 ROS 2、Python 或任何 runtime**：一個約 16 MB 的 exe 就能用。
 
----
-
-## ✨ 核心特色 (Key Features)
-
-- ⚡ **開機「秒產生、零延遲」瞬間加載**：
-  - 精確對齊 Nav2 官方廣播 Topic `/local_costmap/published_footprint`，徹底解決 DDS 死鎖空等待。
-  - 無阻塞 QoS 策略（10ms Max Blocking），地圖與點雲在 10 毫秒內瞬間完成匹配解包。
-- 🎛️ **RViz2 對標雙 Action 導航控制**：
-  - **`🚩 Waypoint Following` (`/follow_waypoints`)**：對應 RViz2 *Start Waypoint Following*，抵達每點停頓執行關聯任務。
-  - **`🚀 Nav Through Poses` (`/navigate_through_poses`)**：對應 RViz2 *Start Nav Through Poses*，連續平滑通過各 Waypoint 不停頓。
-  - **`🎯 Nav2 Goal` (`/goal_pose` & `/navigate_to_pose`)**：單點目標姿態下達與即時取消。
-- 🛡️ **開路自動檢查與開通 Windows 防火牆**：
-  軟體啟動時自動靜默檢查並開通 DDS UDP Port (`7400-7600`)，無須手動設定防火牆。
-- 📦 **免安裝綠色軟體 (Standalone Executable)**：
-  直接下載雙擊 `dist\ROS2_DDS_Viewer\ROS2_DDS_Viewer.exe` 即可開箱即用，無需安裝 Python、ROS 2 或任何開發環境。
-- 🌐 **跨 DDS 廠商 100% 通用**：
-  採用外置通用配置文件 `dds_config.xml`，不論實體機器人端使用的是 **FastDDS** 還是 **CycloneDDS**，皆能無縫雙向連線！
+這個分支用 Rust 重寫（DDS 用純 Rust 的 [RustDDS](https://github.com/Atostek/RustDDS) / [ros2-client](https://github.com/Atostek/ros2-client)，介面用 [egui](https://github.com/emilk/egui)）。
+舊的 PyQt6 版在 `main` 分支，瀏覽器版在 `v2.0` 分支。
 
 ---
 
-## 🚀 使用方法 (Usage Guide)
+## 使用方法
 
-1. 下載本專案中的 `dist\ROS2_DDS_Viewer\` 資料夾。
-2. 雙擊裡面的 **`ROS2_DDS_Viewer.exe`** 即可直接運行軟體！
-3. （可選）同級目錄下的 `dds_config.xml` 為通用配置文件，如遇特殊多網卡環境可以記事本打開編輯 IP。
+1. 編譯（或拿別人編好的 `ros2-dds-viewer.exe`）：
+   ```powershell
+   cargo build --release
+   ```
+   產物在 `target\release\ros2-dds-viewer.exe`。
+2. 執行後在左側選：
+   - **本機網卡**：和機器人同網段的那張（預設「自動」會用所有可用網卡）
+   - **ROS_DOMAIN_ID**：和機器人一樣
+   - **機器人 RMW**：機器人用 Fast DDS（Humble/Jazzy 預設）還是 Cyclone DDS
+   - **Nav2 版本**：Humble，或 Iron / Jazzy（兩者的 FollowWaypoints goal 格式不同）
+   - **/cmd_vel 型別**：Twist 或 TwistStamped（Jazzy 的部分設定用 Stamped）
+3. 按「連線」。第一次使用若收不到資料，按「允許此程式通過防火牆」（會跳出 UAC）。
+
+### 模式
+
+- **Nav2 導航**：先用「2D Pose Estimate」在地圖上按住拖曳設定初始位置，之後才會顯示 costmap/路徑並解鎖導航工具：
+  - Nav2 Goal（`/navigate_to_pose`）
+  - 巡航點 → Waypoint Following（`/follow_waypoints`）或 Nav Through Poses（`/navigate_through_poses`）
+  - 取消導航（Cancel All）
+- **SLAM 建圖**：顯示即時地圖，啟用遙控：
+  - 方向鍵（可同時按，例如前進＋左轉）或按住畫面按鈕
+  - **放開就停**，空白鍵緊急煞車，視窗失去焦點會自動煞車
+  - 指令以 10 Hz 重送；如果介面卡住超過 0.4 秒，DDS 執行緒會自己送 0 讓機器人停下
+
+### 地圖操作
+
+滾輪縮放（以游標為中心）、右鍵或中鍵拖曳平移、Shift + 左鍵拖曳旋轉、F 重置為地圖全覽。
+Fixed Frame 可在左下角切換；找不到 TF 的圖層會在畫面上顯示警告，而不是畫在錯的位置。
 
 ---
 
-## ⚙️ 系統網路與 Topic 規格 (ROS 2 Specs)
+## 訂閱與發布
 
-| 功能話題 (Topic / Action) | ROS 2 訊息類型 (Message Type) | 預設 QoS Profile |
+| Topic / Action | 型別 | 說明 |
 | :--- | :--- | :--- |
-| `/scan` | `sensor_msgs/msg/LaserScan` | BestEffort + Volatile |
-| `/map` | `nav_msgs/msg/OccupancyGrid` | Reliable + TransientLocal |
-| `/local_costmap/published_footprint` | `geometry_msgs/msg/PolygonStamped` | BestEffort + Volatile |
-| `/navigate_to_pose` | `nav2_msgs/action/NavigateToPose` | Reliable + Volatile |
-| `/follow_waypoints` | `nav2_msgs/action/FollowWaypoints` | Reliable + Volatile |
-| `/navigate_through_poses` | `nav2_msgs/action/NavigateThroughPoses` | Reliable + Volatile |
+| `/map`、`/map_updates` | `nav_msgs/OccupancyGrid`、`map_msgs/OccupancyGridUpdate` | latched 與 best-effort 都會收 |
+| `/global_costmap/costmap`、`/local_costmap/costmap` | `nav_msgs/OccupancyGrid` | |
+| `/scan` | `sensor_msgs/LaserScan` | |
+| `/tf`、`/tf_static` | `tf2_msgs/TFMessage` | 完整 TF 樹，可往上、往下、跨分支查詢 |
+| `/local_costmap/published_footprint`、`/global_costmap/published_footprint` | `geometry_msgs/PolygonStamped` | |
+| `/plan`、`/received_global_plan`、`/path` | `nav_msgs/Path` | |
+| `/amcl_pose` | `geometry_msgs/PoseWithCovarianceStamped` | |
+| `/initialpose` | `geometry_msgs/PoseWithCovarianceStamped` | 發布，固定在 `map` frame |
+| `/cmd_vel` | `geometry_msgs/Twist` 或 `TwistStamped` | 發布，只發這一個 topic |
+| `/navigate_to_pose`、`/follow_waypoints`、`/navigate_through_poses` | `nav2_msgs/action/*` | 真正的 ROS 2 action client |
 
 ---
 
-## 📜 授權條款與合規聲明 (License & Open Source Compliance)
+## 相對舊版修掉的問題
 
-本專案採用 **[GNU General Public License v3.0 (GPLv3)](LICENSE)** 自由開源授權協議。
-
-### 開源說明：
-本專案使用了 **PyQt6** 作為圖形介面框架。由於 PyQt6 採用 **GPLv3 授權**，依據 GNU GPLv3 條款要求，本專案完整原始碼以 **GPLv3** 免費開源提供給社群使用與改進。
-
-您可以自由下載、修改與再發布本專案，唯再發布之衍生作品亦須依據 GPLv3 條款保持開源。
+- DDS 執行緒不再直接碰 UI（改用 channel），不會因跨執行緒操作而當掉
+- Action 用正確的 RMW request header 和 goal id；只看「自己送出的那個 goal」的狀態：
+  - Waypoint Following 不會在第一個點完成時就被誤判成全部完成
+  - 狀態碼 5 = Canceled、6 = Aborted（舊版兩個寫反）
+- Goal 只送 action，不再同時發 `/goal_pose` 造成重複導航
+- `/cmd_vel` 只寫一個 topic（舊版寫 6 份，含 `/cmd_vel_nav`），並加上 deadman 自動煞車
+- 地圖改用 GPU 貼圖一次畫完（舊版重複畫 16 次，透明度疊加變色）
+- 不用 2 ms 輪詢；`/map` 不再用三種 QoS 訂閱三次；不再把 `costmap_raw` 當 OccupancyGrid 解析
+- Domain ID 可以設定（舊版 publisher 寫死 0）
+- 防火牆改用「程式規則」，任何 Domain 的 port 都涵蓋（舊版只開 7400–7600）
+- 自動略過 Windows 上斷線網卡的 169.254.x.x 位址（否則 DDS 起不來）
+- 不再把編好的 exe 和 `dist/` commit 進 repo
 
 ---
 
-*Developed with ❤️ by **Gemini 3.6 Flash** for ROS 2 Robotics Community.*
+## 已知限制（請先讀）
 
+- **只在本機用模擬機器人測過**，還沒有接實體機器人驗證。
+- **沒有 unicast peer 設定**：RustDDS 只支援 multicast 探索。如果機器人網路擋 multicast（某些 Wi-Fi AP、VPN），會連不上；舊版 CycloneDDS 的固定 Peer IP 功能目前無法提供。
+- **Cyclone DDS 機器人的 action**：ros2-client 對 Cyclone 的 service 對應方式標示為「可能只在同一台主機上可用」。地圖、TF、遙控都不受影響；若 Nav2 action 沒有回應，畫面會在 5 秒後提示。
+- **Nav2 版本**：支援 Humble 和 Iron/Jazzy 的 goal 格式；Kilted 以後未驗證。
+- 沒有 3D 顯示（只有 2D 俯視圖）。
+
+---
+
+## 開發
+
+```powershell
+cargo test
+```
+
+包含單元測試和端對端測試：`tests/loopback.rs` 透過真正的 DDS（本機）連到 `tests/common/mock.rs` 的模擬機器人，驗證地圖、TF、三種 action、取消、deadman、initial pose。
+
+想不接機器人試用介面：
+
+```powershell
+cargo run --example mock_robot -- 7
+```
+
+```powershell
+$env:ROS2_VIEWER_AUTOCONNECT = "7"; cargo run
+```
+
+（`ROS2_VIEWER_AUTOCONNECT` 是開發用捷徑：啟動時自動用該 Domain 連線；加 `$env:ROS2_VIEWER_MODE = "mapping"` 進入建圖模式。）
+
+---
+
+## 授權
+
+[GNU General Public License v3.0](LICENSE)。
