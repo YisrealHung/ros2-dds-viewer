@@ -36,8 +36,10 @@ use ros2_client::{
 use serde::de::DeserializeOwned;
 
 use crate::colors::{MapLayer, grid_to_rgba};
+use crate::i18n::Text;
 use crate::msgs::*;
 use crate::tf::{Iso3, TfTree};
+use crate::txt;
 
 // ── Public API ──────────────────────────────────────────────────────────────
 
@@ -136,8 +138,8 @@ pub struct MapPatch {
 
 pub enum Event {
     Connected,
-    Disconnected(String),
-    Log(LogLevel, String),
+    Disconnected(Text),
+    Log(LogLevel, Text),
     Map(Arc<GridMap>),
     StaticMapPatch(MapPatch),
     Scan {
@@ -155,10 +157,10 @@ pub enum Event {
     },
     AmclPose(Pose2),
     GoalAccepted(ActionKind),
-    GoalRejected(ActionKind, String),
+    GoalRejected(ActionKind, Text),
     GoalStatus(ActionKind, GoalStatusEnum),
     /// Ok(path on the robot, without extension) or Err(reason).
-    MapSaved(Result<String, String>),
+    MapSaved(Result<String, Text>),
 }
 
 pub struct DdsHandle {
@@ -190,9 +192,15 @@ impl DdsHandle {
                     Ok(mut w) => {
                         notify.send(Event::Connected);
                         w.run(poll, rx);
-                        notify.send(Event::Disconnected("已中斷 DDS 連線".into()));
+                        notify.send(Event::Disconnected(txt!(
+                            "已中斷 DDS 連線",
+                            "DDS connection closed"
+                        )));
                     }
-                    Err(e) => notify.send(Event::Disconnected(format!("DDS 初始化失敗：{e:#}"))),
+                    Err(e) => notify.send(Event::Disconnected(txt!(
+                        "DDS 初始化失敗：{e:#}",
+                        "DDS failed to start: {e:#}"
+                    ))),
                 }
             })
             .context("spawn dds thread")?;
@@ -255,7 +263,7 @@ pub fn build_participant(
     if !nets.is_empty() {
         builder = builder.with_only_networks(nets);
     }
-    builder.build().context("建立 DomainParticipant")
+    builder.build().context("DomainParticipant")
 }
 
 // ── Worker internals ────────────────────────────────────────────────────────
@@ -279,8 +287,8 @@ impl Notifier {
             self.ctx.request_repaint();
         }
     }
-    fn log(&self, level: LogLevel, msg: impl Into<String>) {
-        self.send(Event::Log(level, msg.into()));
+    fn log(&self, level: LogLevel, msg: Text) {
+        self.send(Event::Log(level, msg));
     }
 }
 
@@ -347,7 +355,10 @@ fn drain<M: 'static + DeserializeOwned>(
                 if bad.insert(topic.to_owned()) {
                     notify.log(
                         LogLevel::Warn,
-                        format!("{topic} 解析失敗（訊息格式不符？）：{e:?}"),
+                        txt!(
+                            "{topic} 解析失敗（訊息格式不符？）：{e:?}",
+                            "{topic}: cannot decode (message type mismatch?): {e:?}"
+                        ),
                     );
                 }
                 break;
@@ -427,7 +438,7 @@ impl Worker {
                 NodeName::new("/", "ros2_dds_viewer").map_err(|e| anyhow::anyhow!("{e:?}"))?,
                 NodeOptions::new().enable_rosout(false),
             )
-            .context("建立 ROS node")?;
+            .context("ROS node")?;
 
         // The spinner answers ROS graph/parameter queries (`ros2 node list`).
         let spinner = node.spinner().context("spinner")?;
@@ -527,7 +538,7 @@ impl Worker {
                 qos_reliable(10),
                 qos_reliable(10),
             )
-            .context("建立 /map_saver/save_map client")?;
+            .context("/map_saver/save_map client")?;
 
         let worker = Worker {
             scan: subscribe(n, "/scan", "sensor_msgs", "LaserScan", qos_best_effort(5))?,
@@ -575,17 +586,20 @@ impl Worker {
             last_cmd_vel: None,
             moving: false,
         };
+        let (domain, rmw, nav2) = (cfg.domain_id, cfg.rmw, cfg.nav2);
+        let iface = cfg.interface.map(|i| i.to_string());
+        let zh_iface = iface.clone().unwrap_or_else(|| "全部".into());
+        let en_iface = iface.unwrap_or_else(|| "all".into());
         notify.log(
             LogLevel::Success,
-            format!(
-                "DDS 已啟動：Domain {}，網卡 {}，機器人 RMW {:?}，Nav2 {:?}",
-                cfg.domain_id,
-                cfg.interface
-                    .map(|i| i.to_string())
-                    .unwrap_or_else(|| "全部".into()),
-                cfg.rmw,
-                cfg.nav2
-            ),
+            Text {
+                zh: format!(
+                    "DDS 已啟動：Domain {domain}，網卡 {zh_iface}，機器人 RMW {rmw:?}，Nav2 {nav2:?}"
+                ),
+                en: format!(
+                    "DDS started: domain {domain}, interface {en_iface}, robot RMW {rmw:?}, Nav2 {nav2:?}"
+                ),
+            },
         );
         Ok(worker)
     }
@@ -629,8 +643,10 @@ impl Worker {
             if let Err(e) = poll.poll(&mut events, Some(tick))
                 && e.kind() != std::io::ErrorKind::Interrupted
             {
-                self.notify
-                    .log(LogLevel::Error, format!("mio poll 失敗：{e}"));
+                self.notify.log(
+                    LogLevel::Error,
+                    txt!("mio poll 失敗：{e}", "mio poll failed: {e}"),
+                );
                 break;
             }
             while let Ok(cmd) = rx.try_recv() {
@@ -668,16 +684,21 @@ impl Worker {
                 match self.initialpose.publish(msg) {
                     Ok(()) => self.notify.log(
                         LogLevel::Success,
-                        format!(
+                        txt!(
                             "📍 已送出 /initialpose (map)：({:.2}, {:.2}, {:.1}°)",
+                            "📍 Sent /initialpose (map): ({:.2}, {:.2}, {:.1}°)",
                             p.x,
                             p.y,
                             p.yaw.to_degrees()
                         ),
                     ),
-                    Err(e) => self
-                        .notify
-                        .log(LogLevel::Error, format!("/initialpose 發送失敗：{e:?}")),
+                    Err(e) => self.notify.log(
+                        LogLevel::Error,
+                        txt!(
+                            "/initialpose 發送失敗：{e:?}",
+                            "/initialpose send failed: {e:?}"
+                        ),
+                    ),
                 }
             }
             Command::Goal(kind, poses) => self.send_goal(kind, &poses),
@@ -688,10 +709,19 @@ impl Worker {
                 if r1 && r2 && r3 {
                     self.notify.log(
                         LogLevel::Warn,
-                        "🛑 已向三個 Nav2 action server 送出 Cancel All",
+                        txt!(
+                            "🛑 已向三個 Nav2 action server 送出 Cancel All",
+                            "🛑 Sent Cancel All to the three Nav2 action servers"
+                        ),
                     );
                 } else {
-                    self.notify.log(LogLevel::Error, "Cancel 請求部分發送失敗");
+                    self.notify.log(
+                        LogLevel::Error,
+                        txt!(
+                            "Cancel 請求部分發送失敗",
+                            "Some cancel requests failed to send"
+                        ),
+                    );
                 }
             }
             Command::CmdVel { linear, angular } => {
@@ -743,8 +773,13 @@ impl Worker {
     fn deadman(&mut self) {
         if self.moving && self.last_cmd_vel.is_none_or(|t| t.elapsed() > DEADMAN) {
             self.stop_robot();
-            self.notify
-                .log(LogLevel::Warn, "⚠️ 遙控指令中斷，已自動煞車（deadman）");
+            self.notify.log(
+                LogLevel::Warn,
+                txt!(
+                    "⚠️ 遙控指令中斷，已自動煞車（deadman）",
+                    "⚠️ Teleop commands stopped; robot braked automatically (deadman)"
+                ),
+            );
         }
     }
 
@@ -794,16 +829,19 @@ impl Worker {
                 });
                 self.notify.log(
                     LogLevel::Info,
-                    format!(
+                    txt!(
                         "{} 已送出（{} 個點），等待 Nav2 回應…",
+                        "{} sent ({} poses), waiting for Nav2…",
                         kind.label(),
                         poses.len()
                     ),
                 );
             }
             Err(e) => {
-                self.notify
-                    .send(Event::GoalRejected(kind, format!("發送失敗：{e}")));
+                self.notify.send(Event::GoalRejected(
+                    kind,
+                    txt!("發送失敗：{e}", "send failed: {e}"),
+                ));
             }
         }
     }
@@ -852,8 +890,10 @@ impl Worker {
                 Ok(Some(_)) => {
                     let kind = goal.kind;
                     self.active_goal = None;
-                    self.notify
-                        .send(Event::GoalRejected(kind, "Nav2 拒絕了這個目標".into()));
+                    self.notify.send(Event::GoalRejected(
+                        kind,
+                        txt!("Nav2 拒絕了這個目標", "Nav2 rejected the goal"),
+                    ));
                     return;
                 }
                 Ok(None) if goal.sent_at.elapsed() > GOAL_RESPONSE_TIMEOUT => {
@@ -861,7 +901,10 @@ impl Worker {
                     self.active_goal = None;
                     self.notify.send(Event::GoalRejected(
                         kind,
-                        "5 秒內沒有回應：請確認 Nav2 已啟動，以及連線設定中的「機器人 RMW」是否正確".into(),
+                        txt!(
+                            "5 秒內沒有回應：請確認 Nav2 已啟動，以及連線設定中的「機器人 RMW」是否正確",
+                            "No response in 5 s: check that Nav2 is running and that \"Robot RMW\" in the connection settings is correct"
+                        ),
                     ));
                     return;
                 }
@@ -907,8 +950,13 @@ impl Worker {
 
     fn save_map(&mut self, path: String) {
         if self.pending_save.is_some() {
-            self.notify
-                .log(LogLevel::Warn, "上一個儲存地圖的請求還在等待回應");
+            self.notify.log(
+                LogLevel::Warn,
+                txt!(
+                    "上一個儲存地圖的請求還在等待回應",
+                    "Still waiting for the previous save-map request"
+                ),
+            );
             return;
         }
         let req = SaveMapRequest {
@@ -923,13 +971,17 @@ impl Worker {
             Ok(req_id) => {
                 self.notify.log(
                     LogLevel::Info,
-                    format!("💾 已請機器人儲存地圖：{path}.yaml / .pgm，等待回應…"),
+                    txt!(
+                        "💾 已請機器人儲存地圖：{path}.yaml / .pgm，等待回應…",
+                        "💾 Asked the robot to save the map: {path}.yaml / .pgm, waiting…"
+                    ),
                 );
                 self.pending_save = Some((req_id, path, Instant::now()));
             }
-            Err(e) => self
-                .notify
-                .send(Event::MapSaved(Err(format!("發送失敗：{e:?}")))),
+            Err(e) => self.notify.send(Event::MapSaved(Err(txt!(
+                "發送失敗：{e:?}",
+                "send failed: {e:?}"
+            )))),
         }
     }
 
@@ -946,7 +998,10 @@ impl Worker {
                     let result = if resp.result {
                         Ok(path.clone())
                     } else {
-                        Err("機器人的 map_saver 回報失敗：請確認資料夾存在、有寫入權限，且 /map 有資料".into())
+                        Err(txt!(
+                            "機器人的 map_saver 回報失敗：請確認資料夾存在、有寫入權限，且 /map 有資料",
+                            "The robot's map_saver reported failure: check that the folder exists and is writable, and that /map has data"
+                        ))
                     };
                     self.pending_save = None;
                     self.notify.send(Event::MapSaved(result));
@@ -962,16 +1017,20 @@ impl Worker {
             && sent.elapsed() > SAVE_MAP_TIMEOUT
         {
             self.pending_save = None;
-            self.notify.send(Event::MapSaved(Err(format!(
-                "{} 秒內沒有回應：請確認機器人上有執行 map_saver_server（Nav2 的 SLAM 模式會自動啟動），以及「機器人 RMW」設定正確",
-                SAVE_MAP_TIMEOUT.as_secs()
+            let secs = SAVE_MAP_TIMEOUT.as_secs();
+            self.notify.send(Event::MapSaved(Err(txt!(
+                "{secs} 秒內沒有回應：請確認機器人上有執行 map_saver_server（Nav2 的 SLAM 模式會自動啟動），以及「機器人 RMW」設定正確",
+                "No response in {secs} s: check that map_saver_server runs on the robot (Nav2's SLAM mode starts it) and that \"Robot RMW\" is correct"
             ))));
         }
     }
 
     fn first_seen(&mut self, topic: &'static str) {
         if self.seen.insert(topic) {
-            self.notify.log(LogLevel::Info, format!("📡 收到 {topic}"));
+            self.notify.log(
+                LogLevel::Info,
+                txt!("📡 收到 {topic}", "📡 Receiving {topic}"),
+            );
         }
     }
 
@@ -1124,7 +1183,11 @@ impl Worker {
         if w == 0 || h == 0 || m.data.len() != (w as usize) * (h as usize) {
             self.notify.log(
                 LogLevel::Warn,
-                format!("地圖大小不符：{w}x{h} 但有 {} 個格子", m.data.len()),
+                txt!(
+                    "地圖大小不符：{w}x{h} 但有 {} 個格子",
+                    "Map size mismatch: {w}x{h} but {} cells",
+                    m.data.len()
+                ),
             );
             return;
         }

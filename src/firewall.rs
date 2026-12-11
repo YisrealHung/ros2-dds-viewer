@@ -45,7 +45,11 @@ mod imp {
         if status.success() {
             Ok(())
         } else {
-            Err("使用者取消或 netsh 執行失敗".into())
+            Err(crate::tr!(
+                "使用者取消或 netsh 執行失敗",
+                "cancelled by the user, or netsh failed"
+            )
+            .into())
         }
     }
 }

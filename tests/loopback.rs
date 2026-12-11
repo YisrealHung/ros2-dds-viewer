@@ -271,7 +271,7 @@ fn initial_pose_is_sent_in_map_frame() {
 fn save_map(dds: &DdsHandle, rx: &Receiver<Event>, path: &str) -> Result<String, String> {
     dds.send(Command::SaveMap(path.into()));
     wait_for(rx, Duration::from_secs(20), "map saved", |e| match e {
-        Event::MapSaved(r) => Some(r.clone()),
+        Event::MapSaved(r) => Some(r.clone().map_err(|t| t.to_string())),
         _ => None,
     })
 }

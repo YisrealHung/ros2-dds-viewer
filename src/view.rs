@@ -24,10 +24,10 @@ pub enum Tool {
 impl Tool {
     pub fn label(self) -> &'static str {
         match self {
-            Tool::None => "無（左鍵拖曳可平移）",
+            Tool::None => crate::tr!("無（左鍵拖曳可平移）", "none (left-drag pans)"),
             Tool::InitialPose => "2D Pose Estimate",
             Tool::Goal => "Nav2 Goal",
-            Tool::AddWaypoint => "新增巡航點",
+            Tool::AddWaypoint => crate::tr!("新增巡航點", "add waypoint"),
         }
     }
 }
@@ -361,17 +361,16 @@ impl MapView {
         }
 
         // HUD
-        let mut text = format!(
-            "Fixed Frame: {} | 縮放 {:.0} px/m | 旋轉 {:.0}°\n{hud}",
-            self.fixed_frame,
-            self.scale,
-            self.rot.to_degrees()
+        let (frame, scale, rot) = (&self.fixed_frame, self.scale, self.rot.to_degrees());
+        let mut text = crate::tr!(
+            format!("Fixed Frame: {frame} | 縮放 {scale:.0} px/m | 旋轉 {rot:.0}°\n{hud}"),
+            format!("Fixed Frame: {frame} | zoom {scale:.0} px/m | rotation {rot:.0}°\n{hud}")
         );
         if !missing_tf.is_empty() {
-            text.push_str(&format!(
-                "\n⚠ 找不到 TF：{} → {}",
-                missing_tf.join(", "),
-                self.fixed_frame
+            let missing = missing_tf.join(", ");
+            text.push_str(&crate::tr!(
+                format!("\n⚠ 找不到 TF：{missing} → {frame}"),
+                format!("\n⚠ No TF: {missing} → {frame}")
             ));
         }
         painter.text(
@@ -384,7 +383,10 @@ impl MapView {
         painter.text(
             rect.left_bottom() + Vec2::new(10.0, -8.0),
             Align2::LEFT_BOTTOM,
-            "滾輪：縮放 ｜ 右鍵/中鍵拖曳：平移 ｜ Shift+左鍵拖曳：旋轉 ｜ F：重置視角",
+            crate::tr!(
+                "滾輪：縮放 ｜ 右鍵/中鍵拖曳：平移 ｜ Shift+左鍵拖曳：旋轉 ｜ F：重置視角",
+                "Wheel: zoom | Right/middle drag: pan | Shift+left drag: rotate | F: reset view"
+            ),
             FontId::proportional(12.0),
             Color32::from_rgb(120, 128, 145),
         );

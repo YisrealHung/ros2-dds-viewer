@@ -39,6 +39,7 @@
 - 建好的地圖可以直接存到機器人上（`.yaml` + `.pgm`）。
 - 機器人用 Fast DDS 或 Cyclone DDS 都可以，兩種都跨主機測過。
 - 程式內可以一鍵加入 Windows 防火牆規則。
+- 介面有中文和英文，左上角可以切換，程式會記住上次的選擇。電腦沒有中文字型時會自動用英文。
 
 ## 系統需求
 
@@ -219,7 +220,7 @@ HUD 出現「找不到 TF」，代表機器人沒發布那個 frame 到 Fixed Fr
 
 ### 中文變成方框
 
-程式用的是 Windows 內建的微軟正黑體（`msjh.ttc`）或微軟雅黑（`msyh.ttc`）。如果是精簡版或某些英文版 Windows，到「設定 → 時間與語言 → 語言」加裝中文語言套件。
+程式用的是 Windows 內建的微軟正黑體（`msjh.ttc`）或微軟雅黑（`msyh.ttc`）。如果是精簡版或某些英文版 Windows 沒有這些字型，程式會自動改用英文介面；想用中文的話，到「設定 → 時間與語言 → 語言」加裝中文語言套件。也可以隨時按左上角的「English」切成英文。
 
 ### 程式打不開或畫面全黑
 
@@ -303,6 +304,7 @@ src/
   colors.rs     地圖和 costmap 的配色
   firewall.rs   Windows 防火牆規則
   fonts.rs      載入中文字型
+  i18n.rs       中英文介面切換
 tests/
   loopback.rs        端對端測試，透過真的 DDS 連到模擬機器人
   common/mock.rs     模擬的 Nav2 機器人
@@ -347,7 +349,7 @@ cargo run --example mock_robot -- 7
 $env:ROS2_VIEWER_AUTOCONNECT = "7"; cargo run
 ```
 
-模擬機器人會發布地圖、costmap、雷射、TF、路徑，也有三個 Nav2 action server 和存圖服務。`ROS2_VIEWER_AUTOCONNECT` 讓 viewer 一開就用那個 Domain 連線，再加上 `$env:ROS2_VIEWER_MODE = "mapping"` 會直接進 SLAM 模式。
+模擬機器人會發布地圖、costmap、雷射、TF、路徑，也有三個 Nav2 action server 和存圖服務。`ROS2_VIEWER_AUTOCONNECT` 讓 viewer 一開就用那個 Domain 連線，再加上 `$env:ROS2_VIEWER_MODE = "mapping"` 會直接進 SLAM 模式，`$env:ROS2_VIEWER_LANG = "en"`（或 `zh`）可以指定介面語言。
 
 `mock_robot` 的參數是 `[domain_id] [humble|jazzy] [fastdds|cyclone]`。
 

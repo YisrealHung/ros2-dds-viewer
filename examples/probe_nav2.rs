@@ -113,7 +113,7 @@ fn main() {
                         sent.elapsed().as_secs_f32()
                     )
                 }
-                Ok(Event::GoalRejected(k, why)) if k == kind => result = Some(Err(why)),
+                Ok(Event::GoalRejected(k, why)) if k == kind => result = Some(Err(why.to_string())),
                 Ok(Event::GoalStatus(k, s)) if k == kind => {
                     println!("  {kind:?}: status {s:?}");
                     if matches!(

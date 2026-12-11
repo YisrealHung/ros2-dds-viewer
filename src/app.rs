@@ -10,8 +10,10 @@ use ros2_client::action_msgs::GoalStatusEnum;
 
 use crate::dds::{ActionKind, Command, ConnectConfig, DdsHandle, Event, LogLevel, Pose2, RobotRmw};
 use crate::firewall;
+use crate::i18n::{self, Lang, Text};
 use crate::msgs::Nav2Layout;
 use crate::view::{Layers, MapView, Tool, Visibility};
+use crate::{tr, txt};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum AppMode {
@@ -27,12 +29,20 @@ const DEFAULT_SAVE_DIR: &str = "/home/ros2bot/";
 struct LogLine {
     time: String,
     level: LogLevel,
-    text: String,
+    text: Text,
 }
 
 struct Badge {
-    text: String,
+    text: Text,
     color: Color32,
+}
+
+/// `"{prefix}{reason}"` per language, for messages that wrap another [`Text`].
+fn join(zh: &str, en: &str, reason: &Text) -> Text {
+    Text {
+        zh: format!("{zh}{}", reason.zh),
+        en: format!("{en}{}", reason.en),
+    }
 }
 
 struct ConnectForm {
@@ -47,7 +57,8 @@ struct ConnectForm {
 
 impl ConnectForm {
     fn new() -> Self {
-        let mut interfaces = vec![("自動（所有可用網卡）".to_owned(), None)];
+        // Index 0 is "automatic"; its label is translated when drawn.
+        let mut interfaces = vec![(String::new(), None)];
         for (ip, name) in crate::dds::usable_interfaces() {
             interfaces.push((format!("{ip} — {name}"), Some(ip)));
         }
@@ -97,11 +108,14 @@ pub struct ViewerApp {
     saving: bool,
     firewall_ok: bool,
     firewall_rx: Option<Receiver<Result<(), String>>>,
+    /// Whether a Chinese font was found (without one, Chinese shows as boxes).
+    has_cjk: bool,
 }
 
 impl ViewerApp {
     pub fn new(cc: &eframe::CreationContext<'_>) -> Self {
-        crate::fonts::install(&cc.egui_ctx);
+        let has_cjk = crate::fonts::install(&cc.egui_ctx);
+        i18n::set_lang(i18n::initial(has_cjk));
         cc.egui_ctx.set_theme(egui::Theme::Dark);
         let (events_tx, events_rx) = crossbeam_channel::unbounded();
         let mut app = ViewerApp {
@@ -119,7 +133,7 @@ impl ViewerApp {
             waypoints: Vec::new(),
             navigating: None,
             badge: Badge {
-                text: "尚未連線".into(),
+                text: txt!("尚未連線", "Not connected"),
                 color: Color32::GRAY,
             },
             log: VecDeque::new(),
@@ -135,11 +149,24 @@ impl ViewerApp {
             saving: false,
             firewall_ok: firewall::rule_exists(),
             firewall_rx: None,
+            has_cjk,
         };
         app.log(
             LogLevel::Info,
-            "請在左側設定網卡與 Domain，然後按「連線」。",
+            txt!(
+                "請在左側設定網卡與 Domain，然後按「連線」。",
+                "Set the network interface and domain on the left, then press \"Connect\"."
+            ),
         );
+        if !has_cjk {
+            app.log(
+                LogLevel::Warn,
+                txt!(
+                    "找不到中文字型，已切換為英文介面。",
+                    "No Chinese font found on this PC, so the interface is in English."
+                ),
+            );
+        }
 
         // Developer/demo shortcut: ROS2_VIEWER_AUTOCONNECT=<domain> [ROS2_VIEWER_MODE=mapping]
         if let Some(domain) = std::env::var("ROS2_VIEWER_AUTOCONNECT")
@@ -155,23 +182,16 @@ impl ViewerApp {
         app
     }
 
-    fn log(&mut self, level: LogLevel, text: impl Into<String>) {
+    fn log(&mut self, level: LogLevel, text: Text) {
         let time = chrono_like_now();
-        self.log.push_back(LogLine {
-            time,
-            level,
-            text: text.into(),
-        });
+        self.log.push_back(LogLine { time, level, text });
         while self.log.len() > MAX_LOG {
             self.log.pop_front();
         }
     }
 
-    fn set_badge(&mut self, text: impl Into<String>, color: Color32) {
-        self.badge = Badge {
-            text: text.into(),
-            color,
-        };
+    fn set_badge(&mut self, text: Text, color: Color32) {
+        self.badge = Badge { text, color };
     }
 
     fn send(&self, cmd: Command) {
@@ -201,9 +221,15 @@ impl ViewerApp {
                 self.waypoints.clear();
                 self.navigating = None;
                 self.tool = Tool::None;
-                self.set_badge("⏳ 連線中…", Color32::from_rgb(0, 200, 255));
+                self.set_badge(
+                    txt!("⏳ 連線中…", "⏳ Connecting…"),
+                    Color32::from_rgb(0, 200, 255),
+                );
             }
-            Err(e) => self.log(LogLevel::Error, format!("無法啟動 DDS：{e:#}")),
+            Err(e) => self.log(
+                LogLevel::Error,
+                txt!("無法啟動 DDS：{e:#}", "Cannot start DDS: {e:#}"),
+            ),
         }
     }
 
@@ -225,12 +251,18 @@ impl ViewerApp {
                     self.connected = true;
                     if self.mode == AppMode::Mapping {
                         self.set_badge(
-                            "🗺️ SLAM 建圖模式：即時更新中",
+                            txt!(
+                                "🗺️ SLAM 建圖模式：即時更新中",
+                                "🗺️ SLAM mapping: live updates"
+                            ),
                             Color32::from_rgb(155, 206, 193),
                         );
                     } else {
                         self.set_badge(
-                            "🔒 請用「2D Pose Estimate」設定機器人初始位置",
+                            txt!(
+                                "🔒 請用「2D Pose Estimate」設定機器人初始位置",
+                                "🔒 Use \"2D Pose Estimate\" to set the robot's initial pose"
+                            ),
                             Color32::from_rgb(255, 182, 166),
                         );
                     }
@@ -238,7 +270,10 @@ impl ViewerApp {
                 Event::Disconnected(msg) => {
                     self.connected = false;
                     self.dds = None;
-                    self.set_badge("❌ 已中斷連線", Color32::from_rgb(255, 120, 120));
+                    self.set_badge(
+                        txt!("❌ 已中斷連線", "❌ Disconnected"),
+                        Color32::from_rgb(255, 120, 120),
+                    );
                     self.log(LogLevel::Error, msg);
                 }
                 Event::Log(level, text) => self.log(level, text),
@@ -250,9 +285,12 @@ impl ViewerApp {
                         self.view.request_fit();
                         self.log(
                             LogLevel::Success,
-                            format!(
+                            txt!(
                                 "🗺️ 載入地圖 {}×{}，解析度 {:.3} m/格",
-                                g.width, g.height, g.resolution
+                                "🗺️ Map loaded: {}×{}, {:.3} m/cell",
+                                g.width,
+                                g.height,
+                                g.resolution
                             ),
                         );
                     }
@@ -271,22 +309,30 @@ impl ViewerApp {
                 }
                 Event::AmclPose(p) => self.amcl = Some(p),
                 Event::GoalAccepted(kind) => {
+                    let label = kind.label();
                     self.set_badge(
-                        format!("📍 {} 已被 Nav2 接受", kind.label()),
+                        txt!("📍 {label} 已被 Nav2 接受", "📍 {label} accepted by Nav2"),
                         Color32::from_rgb(155, 206, 193),
                     );
                     self.log(
                         LogLevel::Info,
-                        format!("{} 已被 Nav2 接受 (ACCEPTED)", kind.label()),
+                        txt!(
+                            "{label} 已被 Nav2 接受 (ACCEPTED)",
+                            "{label} accepted by Nav2 (ACCEPTED)"
+                        ),
                     );
                 }
                 Event::GoalRejected(kind, why) => {
                     self.navigating = None;
+                    let label = kind.label();
                     self.set_badge(
-                        format!("⚠️ {} 未被接受", kind.label()),
+                        txt!("⚠️ {label} 未被接受", "⚠️ {label} not accepted"),
                         Color32::from_rgb(255, 182, 166),
                     );
-                    self.log(LogLevel::Error, format!("{}：{why}", kind.label()));
+                    self.log(
+                        LogLevel::Error,
+                        join(&format!("{label}："), &format!("{label}: "), &why),
+                    );
                 }
                 Event::GoalStatus(kind, status) => self.on_goal_status(kind, status),
                 Event::MapSaved(result) => {
@@ -294,17 +340,26 @@ impl ViewerApp {
                     match result {
                         Ok(path) => {
                             self.set_badge(
-                                "💾 地圖已儲存到機器人",
+                                txt!("💾 地圖已儲存到機器人", "💾 Map saved on the robot"),
                                 Color32::from_rgb(120, 230, 160),
                             );
                             self.log(
                                 LogLevel::Success,
-                                format!("💾 地圖已儲存到機器人：{path}.yaml、{path}.pgm"),
+                                txt!(
+                                    "💾 地圖已儲存到機器人：{path}.yaml、{path}.pgm",
+                                    "💾 Map saved on the robot: {path}.yaml, {path}.pgm"
+                                ),
                             );
                         }
                         Err(why) => {
-                            self.set_badge("⚠️ 儲存地圖失敗", Color32::from_rgb(255, 120, 120));
-                            self.log(LogLevel::Error, format!("儲存地圖失敗：{why}"));
+                            self.set_badge(
+                                txt!("⚠️ 儲存地圖失敗", "⚠️ Saving the map failed"),
+                                Color32::from_rgb(255, 120, 120),
+                            );
+                            self.log(
+                                LogLevel::Error,
+                                join("儲存地圖失敗：", "Saving the map failed: ", &why),
+                            );
                         }
                     }
                 }
@@ -314,48 +369,54 @@ impl ViewerApp {
 
     fn on_goal_status(&mut self, kind: ActionKind, status: GoalStatusEnum) {
         let label = kind.label();
-        let (text, color, level) = match status {
+        let (zh, en, color, level) = match status {
             GoalStatusEnum::Accepted => (
-                "📍 目標已接收 (ACCEPTED)".to_owned(),
+                "📍 目標已接收 (ACCEPTED)",
+                "📍 goal accepted (ACCEPTED)",
                 Color32::from_rgb(155, 206, 193),
                 LogLevel::Info,
             ),
             GoalStatusEnum::Executing => (
-                "🔄 導航執行中 (EXECUTING)".to_owned(),
+                "🔄 導航執行中 (EXECUTING)",
+                "🔄 navigating (EXECUTING)",
                 Color32::from_rgb(103, 162, 197),
                 LogLevel::Info,
             ),
             GoalStatusEnum::Canceling => (
-                "⏳ 取消中 (CANCELING)".to_owned(),
+                "⏳ 取消中 (CANCELING)",
+                "⏳ canceling (CANCELING)",
                 Color32::from_rgb(255, 200, 120),
                 LogLevel::Warn,
             ),
-            GoalStatusEnum::Succeeded => {
-                let what = if kind == ActionKind::NavigateToPose {
-                    "已抵達目標"
-                } else {
-                    "所有巡航點都已完成"
-                };
-                (
-                    format!("🎉 {what} (SUCCEEDED)"),
-                    Color32::from_rgb(120, 230, 160),
-                    LogLevel::Success,
-                )
-            }
+            GoalStatusEnum::Succeeded if kind == ActionKind::NavigateToPose => (
+                "🎉 已抵達目標 (SUCCEEDED)",
+                "🎉 goal reached (SUCCEEDED)",
+                Color32::from_rgb(120, 230, 160),
+                LogLevel::Success,
+            ),
+            GoalStatusEnum::Succeeded => (
+                "🎉 所有巡航點都已完成 (SUCCEEDED)",
+                "🎉 all waypoints done (SUCCEEDED)",
+                Color32::from_rgb(120, 230, 160),
+                LogLevel::Success,
+            ),
             GoalStatusEnum::Canceled => (
-                "🛑 導航已取消 (CANCELED)".to_owned(),
+                "🛑 導航已取消 (CANCELED)",
+                "🛑 navigation canceled (CANCELED)",
                 Color32::from_rgb(255, 200, 120),
                 LogLevel::Warn,
             ),
             GoalStatusEnum::Aborted => (
-                "⚠️ 導航失敗：找不到路徑或被障礙物卡住 (ABORTED)".to_owned(),
+                "⚠️ 導航失敗：找不到路徑或被障礙物卡住 (ABORTED)",
+                "⚠️ navigation failed: no path, or blocked by an obstacle (ABORTED)",
                 Color32::from_rgb(255, 120, 120),
                 LogLevel::Error,
             ),
             GoalStatusEnum::Unknown => return,
         };
-        self.set_badge(format!("{label} {text}"), color);
-        self.log(level, format!("{label} {text}"));
+        let text = txt!("{label} {zh}", "{label} {en}");
+        self.set_badge(text.clone(), color);
+        self.log(level, text);
         if matches!(
             status,
             GoalStatusEnum::Succeeded | GoalStatusEnum::Canceled | GoalStatusEnum::Aborted
@@ -409,9 +470,13 @@ impl ViewerApp {
 
     fn on_picked(&mut self, tool: Tool, pose: Pose2) {
         let Some(p) = self.to_map_frame(pose) else {
+            let frame = self.view.fixed_frame.clone();
             self.log(
                 LogLevel::Error,
-                format!("找不到 {} → map 的 TF，無法換算座標", self.view.fixed_frame),
+                txt!(
+                    "找不到 {frame} → map 的 TF，無法換算座標",
+                    "No TF from {frame} to map, cannot convert the pose"
+                ),
             );
             return;
         };
@@ -421,7 +486,10 @@ impl ViewerApp {
                 if !self.localized {
                     self.localized = true;
                     self.set_badge(
-                        "📍 已完成初始定位，功能已解鎖",
+                        txt!(
+                            "📍 已完成初始定位，功能已解鎖",
+                            "📍 Initial pose set, navigation unlocked"
+                        ),
                         Color32::from_rgb(155, 206, 193),
                     );
                 }
@@ -436,8 +504,9 @@ impl ViewerApp {
                 self.waypoints.push(p);
                 self.log(
                     LogLevel::Info,
-                    format!(
+                    txt!(
                         "➕ 巡航點 W{}：({:.2}, {:.2})",
+                        "➕ Waypoint W{}: ({:.2}, {:.2})",
                         self.waypoints.len(),
                         p.x,
                         p.y
@@ -485,20 +554,51 @@ impl ViewerApp {
 
     // ── UI ──────────────────────────────────────────────────────────────────
 
+    fn iface_labels(&self) -> Vec<String> {
+        self.form
+            .interfaces
+            .iter()
+            .map(|(label, ip)| match ip {
+                None => tr!("自動（所有可用網卡）", "Auto (all usable interfaces)").to_owned(),
+                Some(_) => label.clone(),
+            })
+            .collect()
+    }
+
+    fn lang_ui(&mut self, ui: &mut egui::Ui) {
+        let current = i18n::lang();
+        let mut pick = current;
+        // Laid out right to left: English ends up on the right.
+        ui.selectable_value(&mut pick, Lang::En, "English");
+        let zh = ui.selectable_value(
+            &mut pick,
+            Lang::Zh,
+            if self.has_cjk { "中文" } else { "Chinese" },
+        );
+        if !self.has_cjk {
+            zh.on_hover_text("No Chinese font on this PC: Chinese text would show as boxes.");
+        }
+        if pick != current {
+            i18n::set_lang(pick);
+            i18n::save(pick);
+        }
+    }
+
     fn connection_ui(&mut self, ui: &mut egui::Ui) {
-        ui.heading("連線設定");
+        ui.heading(tr!("連線設定", "Connection"));
         let busy = self.dds.is_some();
+        let iface_labels = self.iface_labels();
         ui.add_enabled_ui(!busy, |ui| {
             egui::Grid::new("conn")
                 .num_columns(2)
                 .spacing([8.0, 6.0])
                 .show(ui, |ui| {
-                    ui.label("本機網卡");
+                    ui.label(tr!("本機網卡", "Network interface"));
                     egui::ComboBox::from_id_salt("iface")
                         .width(190.0)
-                        .selected_text(self.form.interfaces[self.form.iface].0.clone())
+                        .selected_text(iface_labels[self.form.iface].clone())
                         .show_ui(ui, |ui| {
-                            for (i, (label, _)) in self.form.interfaces.iter().enumerate() {
+                            for (i, label) in iface_labels.iter().enumerate() {
                                 ui.selectable_value(&mut self.form.iface, i, label);
                             }
                         });
@@ -508,7 +608,7 @@ impl ViewerApp {
                     ui.add(egui::DragValue::new(&mut self.form.domain_id).range(0..=232));
                     ui.end_row();
 
-                    ui.label("機器人 RMW");
+                    ui.label(tr!("機器人 RMW", "Robot RMW"));
                     ui.horizontal(|ui| {
                         ui.selectable_value(&mut self.form.rmw, RobotRmw::FastDds, "Fast DDS");
                         ui.selectable_value(
@@ -519,47 +619,54 @@ impl ViewerApp {
                     });
                     ui.end_row();
 
-                    ui.label("Nav2 版本");
+                    ui.label(tr!("Nav2 版本", "Nav2 version"));
                     ui.horizontal(|ui| {
                         ui.selectable_value(&mut self.form.nav2, Nav2Layout::Humble, "Humble");
                         ui.selectable_value(&mut self.form.nav2, Nav2Layout::Jazzy, "Iron / Jazzy");
                     });
                     ui.end_row();
 
-                    ui.label("/cmd_vel 型別");
+                    ui.label(tr!("/cmd_vel 型別", "/cmd_vel type"));
                     ui.horizontal(|ui| {
                         ui.selectable_value(&mut self.form.twist_stamped, false, "Twist");
                         ui.selectable_value(&mut self.form.twist_stamped, true, "TwistStamped");
                     });
                     ui.end_row();
 
-                    ui.label("模式");
+                    ui.label(tr!("模式", "Mode"));
                     ui.horizontal(|ui| {
                         ui.selectable_value(
                             &mut self.form.mode,
                             AppMode::Navigation,
-                            "🚀 Nav2 導航",
+                            tr!("🚀 Nav2 導航", "🚀 Nav2 navigation"),
                         );
-                        ui.selectable_value(&mut self.form.mode, AppMode::Mapping, "🗺️ SLAM 建圖");
+                        ui.selectable_value(
+                            &mut self.form.mode,
+                            AppMode::Mapping,
+                            tr!("🗺️ SLAM 建圖", "🗺️ SLAM mapping"),
+                        );
                     });
                     ui.end_row();
                 });
         });
         ui.horizontal(|ui| {
             if busy {
-                if ui.button("⏹ 中斷連線").clicked() {
+                if ui.button(tr!("⏹ 中斷連線", "⏹ Disconnect")).clicked() {
                     self.disconnect();
-                    self.set_badge("尚未連線", Color32::GRAY);
-                    self.log(LogLevel::Warn, "已中斷連線");
+                    self.set_badge(txt!("尚未連線", "Not connected"), Color32::GRAY);
+                    self.log(LogLevel::Warn, txt!("已中斷連線", "Disconnected"));
                 }
-            } else if ui.button(RichText::new("▶ 連線").strong()).clicked() {
+            } else if ui
+                .button(RichText::new(tr!("▶ 連線", "▶ Connect")).strong())
+                .clicked()
+            {
                 let ctx = ui.ctx().clone();
                 self.connect(&ctx);
             }
             let (dot, txt) = if self.connected {
-                (Color32::from_rgb(80, 220, 120), "已連線")
+                (Color32::from_rgb(80, 220, 120), tr!("已連線", "Connected"))
             } else {
-                (Color32::GRAY, "未連線")
+                (Color32::GRAY, tr!("未連線", "Not connected"))
             };
             ui.colored_label(dot, format!("● {txt}"));
         });
@@ -568,13 +675,19 @@ impl ViewerApp {
             ui.add_space(4.0);
             ui.colored_label(
                 Color32::from_rgb(255, 200, 120),
-                "⚠ 尚未設定防火牆規則，可能收不到機器人資料",
+                tr!(
+                    "⚠ 尚未設定防火牆規則，可能收不到機器人資料",
+                    "⚠ No firewall rule yet; robot data may be blocked"
+                ),
             );
             let waiting = self.firewall_rx.is_some();
             if ui
                 .add_enabled(
                     !waiting,
-                    egui::Button::new("🛡 允許此程式通過防火牆（需要管理員）"),
+                    egui::Button::new(tr!(
+                        "🛡 允許此程式通過防火牆（需要管理員）",
+                        "🛡 Allow through the firewall (needs admin)"
+                    )),
                 )
                 .clicked()
             {
@@ -598,7 +711,7 @@ impl ViewerApp {
             .show(ui, |ui| {
                 ui.set_width(ui.available_width());
                 ui.label(
-                    RichText::new(&self.badge.text)
+                    RichText::new(self.badge.text.get())
                         .color(self.badge.color)
                         .strong(),
                 );
@@ -606,17 +719,20 @@ impl ViewerApp {
     }
 
     fn layers_ui(&mut self, ui: &mut egui::Ui) {
-        ui.heading("圖層與視角");
+        ui.heading(tr!("圖層與視角", "Layers & view"));
         let unlocked = self.localized;
-        ui.checkbox(&mut self.vis.static_map, "🗺️ 靜態地圖 /map");
+        ui.checkbox(
+            &mut self.vis.static_map,
+            tr!("🗺️ 靜態地圖 /map", "🗺️ Static map /map"),
+        );
         ui.add_enabled_ui(unlocked, |ui| {
             ui.checkbox(&mut self.vis.global_costmap, "🌐 Global Costmap");
             ui.checkbox(&mut self.vis.local_costmap, "⚡ Local Costmap");
             ui.checkbox(&mut self.vis.footprint, "📐 Footprint");
-            ui.checkbox(&mut self.vis.path, "🟢 Nav2 路徑");
+            ui.checkbox(&mut self.vis.path, tr!("🟢 Nav2 路徑", "🟢 Nav2 path"));
             ui.checkbox(&mut self.vis.scan, "🟡 LiDAR /scan");
         });
-        ui.checkbox(&mut self.vis.grid, "格線 (1 m)");
+        ui.checkbox(&mut self.vis.grid, tr!("格線 (1 m)", "Grid (1 m)"));
         ui.horizontal(|ui| {
             ui.label("Fixed Frame");
             egui::ComboBox::from_id_salt("fixed")
@@ -627,13 +743,16 @@ impl ViewerApp {
                     }
                 });
         });
-        if ui.button("🎥 重置為地圖全覽 (F)").clicked() {
+        if ui
+            .button(tr!("🎥 重置為地圖全覽 (F)", "🎥 Fit whole map (F)"))
+            .clicked()
+        {
             self.view.request_fit();
         }
     }
 
     fn nav_ui(&mut self, ui: &mut egui::Ui) {
-        ui.heading("Nav2 導航");
+        ui.heading(tr!("Nav2 導航", "Nav2 navigation"));
         let busy = self.navigating.is_some();
         let tool_btn =
             |ui: &mut egui::Ui, cur: &mut Tool, tool: Tool, label: &str, enabled: bool| {
@@ -661,8 +780,11 @@ impl ViewerApp {
             .add_enabled(
                 can && self.localized,
                 egui::Button::new(
-                    RichText::new("🛑 取消導航 (Cancel All)")
-                        .color(Color32::from_rgb(255, 160, 150)),
+                    RichText::new(tr!(
+                        "🛑 取消導航 (Cancel All)",
+                        "🛑 Cancel navigation (Cancel All)"
+                    ))
+                    .color(Color32::from_rgb(255, 160, 150)),
                 ),
             )
             .clicked()
@@ -671,9 +793,10 @@ impl ViewerApp {
         }
 
         ui.separator();
-        ui.label(format!(
-            "巡航點（{} 個，座標為 map frame）",
-            self.waypoints.len()
+        let n = self.waypoints.len();
+        ui.label(tr!(
+            format!("巡航點（{n} 個，座標為 map frame）"),
+            format!("Waypoints ({n}, in the map frame)")
         ));
         egui::ScrollArea::vertical()
             .id_salt("wps")
@@ -694,13 +817,13 @@ impl ViewerApp {
                 ui,
                 &mut self.tool,
                 Tool::AddWaypoint,
-                "➕ 新增巡航點",
+                tr!("➕ 新增巡航點", "➕ Add waypoint"),
                 can && self.localized && !busy,
             );
             if ui
                 .add_enabled(
                     !self.waypoints.is_empty() && !busy,
-                    egui::Button::new("🧹 清空"),
+                    egui::Button::new(tr!("🧹 清空", "🧹 Clear")),
                 )
                 .clicked()
             {
@@ -714,7 +837,7 @@ impl ViewerApp {
                 (ActionKind::NavigateThroughPoses, "🚀 Nav Through Poses"),
             ] {
                 let text = if self.navigating == Some(kind) {
-                    "⏳ 執行中…".to_owned()
+                    tr!("⏳ 執行中…", "⏳ Running…").to_owned()
                 } else {
                     label.to_owned()
                 };
@@ -728,15 +851,18 @@ impl ViewerApp {
         if !self.localized && self.connected {
             ui.colored_label(
                 Color32::from_rgb(255, 182, 166),
-                "🔒 請先完成 2D Pose Estimate 才能導航",
+                tr!(
+                    "🔒 請先完成 2D Pose Estimate 才能導航",
+                    "🔒 Set a 2D Pose Estimate before navigating"
+                ),
             );
         }
     }
 
     fn teleop_ui(&mut self, ui: &mut egui::Ui) -> (f64, f64) {
-        ui.heading("🎮 遙控 /cmd_vel");
+        ui.heading(tr!("🎮 遙控 /cmd_vel", "🎮 Teleop /cmd_vel"));
         ui.horizontal(|ui| {
-            ui.label("線速");
+            ui.label(tr!("線速", "Linear"));
             ui.add(
                 egui::Slider::new(&mut self.teleop.linear, 0.01..=0.26)
                     .suffix(" m/s")
@@ -744,7 +870,7 @@ impl ViewerApp {
             );
         });
         ui.horizontal(|ui| {
-            ui.label("角速");
+            ui.label(tr!("角速", "Angular"));
             ui.add(
                 egui::Slider::new(&mut self.teleop.angular, 0.1..=2.84)
                     .suffix(" rad/s")
@@ -761,56 +887,64 @@ impl ViewerApp {
             .spacing([4.0, 4.0])
             .show(ui, |ui| {
                 ui.label("");
-                if hold(ui, "⬆ 前進") {
+                if hold(ui, tr!("⬆ 前進", "⬆ Forward")) {
                     want.0 += 1.0;
                 }
                 ui.label("");
                 ui.end_row();
-                if hold(ui, "⟲ 左轉") {
+                if hold(ui, tr!("⟲ 左轉", "⟲ Left")) {
                     want.1 += 1.0;
                 }
                 if ui
                     .add_sized(
                         [86.0, 34.0],
                         egui::Button::new(
-                            RichText::new("🛑 煞車").color(Color32::from_rgb(255, 150, 150)),
+                            RichText::new(tr!("🛑 煞車", "🛑 Stop"))
+                                .color(Color32::from_rgb(255, 150, 150)),
                         ),
                     )
                     .clicked()
                 {
                     want = (0.0, 0.0);
                 }
-                if hold(ui, "⟳ 右轉") {
+                if hold(ui, tr!("⟳ 右轉", "⟳ Right")) {
                     want.1 -= 1.0;
                 }
                 ui.end_row();
                 ui.label("");
-                if hold(ui, "⬇ 後退") {
+                if hold(ui, tr!("⬇ 後退", "⬇ Back")) {
                     want.0 -= 1.0;
                 }
                 ui.end_row();
             });
-        ui.small(
+        ui.small(tr!(
             "方向鍵 ↑↓←→ 移動（可同時前進+轉彎），放開即停；空白鍵煞車。視窗失去焦點會自動煞車。",
-        );
+            "Arrow keys ↑↓←→ drive (forward + turn together works); release to stop; Space brakes. Losing window focus also brakes."
+        ));
         self.save_map_ui(ui);
         want
     }
 
     fn save_map_ui(&mut self, ui: &mut egui::Ui) {
         ui.separator();
-        ui.heading("💾 儲存地圖");
-        ui.label("儲存位置（機器人上的路徑）");
+        ui.heading(tr!("💾 儲存地圖", "💾 Save map"));
+        ui.label(tr!(
+            "儲存位置（機器人上的路徑）",
+            "Save to (path on the robot)"
+        ));
         ui.add(
             egui::TextEdit::singleline(&mut self.save_path)
                 .hint_text(DEFAULT_SAVE_DIR)
                 .desired_width(f32::INFINITY),
         );
-        ui.small("以 / 結尾時自動命名為 map_日期_時間；會產生 .yaml 與 .pgm 兩個檔案。");
+        ui.small(tr!(
+            "以 / 結尾時自動命名為 map_日期_時間；會產生 .yaml 與 .pgm 兩個檔案。",
+            "Ending in / names it map_date_time. Writes a .yaml and a .pgm file."
+        ));
         let label = if self.saving {
-            "⏳ 儲存中…"
+            tr!("⏳ 儲存中…", "⏳ Saving…")
         } else {
-            "💾 儲存地圖"
+            tr!("💾 儲存地圖", "💾 Save map")
         };
         if ui
             .add_enabled(self.connected && !self.saving, egui::Button::new(label))
@@ -821,15 +955,15 @@ impl ViewerApp {
                     self.send(Command::SaveMap(path));
                     self.saving = true;
                 }
-                Err(why) => self.log(LogLevel::Error, format!("儲存地圖：{why}")),
+                Err(why) => self.log(LogLevel::Error, join("儲存地圖：", "Save map: ", &why)),
             }
         }
     }
 
     fn log_ui(&mut self, ui: &mut egui::Ui) {
         ui.horizontal(|ui| {
-            ui.heading("系統日誌");
-            if ui.small_button("🧹 清除").clicked() {
+            ui.heading(tr!("系統日誌", "Log"));
+            if ui.small_button(tr!("🧹 清除", "🧹 Clear")).clicked() {
                 self.log.clear();
             }
         });
@@ -865,9 +999,21 @@ impl eframe::App for ViewerApp {
             self.firewall_rx = None;
             self.firewall_ok = firewall::rule_exists();
             match res {
-                Ok(()) if self.firewall_ok => self.log(LogLevel::Success, "🛡 防火牆規則已新增"),
-                Ok(()) => self.log(LogLevel::Warn, "防火牆規則似乎沒有加上（可能取消了 UAC）"),
-                Err(e) => self.log(LogLevel::Error, format!("防火牆設定失敗：{e}")),
+                Ok(()) if self.firewall_ok => self.log(
+                    LogLevel::Success,
+                    txt!("🛡 防火牆規則已新增", "🛡 Firewall rule added"),
+                ),
+                Ok(()) => self.log(
+                    LogLevel::Warn,
+                    txt!(
+                        "防火牆規則似乎沒有加上（可能取消了 UAC）",
+                        "The firewall rule does not seem to be there (UAC cancelled?)"
+                    ),
+                ),
+                Err(e) => self.log(
+                    LogLevel::Error,
+                    txt!("防火牆設定失敗：{e}", "Firewall setup failed: {e}"),
+                ),
             }
         }
 
@@ -889,13 +1035,21 @@ impl eframe::App for ViewerApp {
             .show(ui, |ui| {
                 egui::ScrollArea::vertical().show(ui, |ui| {
                     ui.add_space(4.0);
-                    ui.label(
-                        RichText::new("ROS 2 DDS Viewer")
-                            .size(18.0)
-                            .strong()
-                            .color(Color32::from_rgb(0, 210, 255)),
-                    );
-                    ui.small("Rust 原生版 · 免安裝 ROS 2");
+                    ui.horizontal(|ui| {
+                        ui.label(
+                            RichText::new("ROS 2 DDS Viewer")
+                                .size(18.0)
+                                .strong()
+                                .color(Color32::from_rgb(0, 210, 255)),
+                        );
+                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                            self.lang_ui(ui);
+                        });
+                    });
+                    ui.small(tr!(
+                        "Rust 原生版 · 免安裝 ROS 2",
+                        "Native Rust · no ROS 2 install needed"
+                    ));
                     ui.add_space(6.0);
                     self.status_ui(ui);
                     ui.separator();
@@ -949,21 +1103,25 @@ impl eframe::App for ViewerApp {
                 .amcl
                 .map(|p| format!("({:.2}, {:.2}, {:.0}°)", p.x, p.y, p.yaw.to_degrees()))
                 .unwrap_or_else(|| "—".into());
-            let hud = format!(
-                "模式：{} | 定位：{} | AMCL：{} | 巡航點：{} | 工具：{}",
-                if self.mode == AppMode::Mapping {
-                    "SLAM 建圖"
-                } else {
-                    "Nav2 導航"
-                },
-                if self.localized {
-                    "已定位"
-                } else {
-                    "未定位（只顯示靜態地圖）"
-                },
-                amcl,
-                self.waypoints.len(),
-                self.tool.label()
+            let mode = if self.mode == AppMode::Mapping {
+                tr!("SLAM 建圖", "SLAM mapping")
+            } else {
+                tr!("Nav2 導航", "Nav2 navigation")
+            };
+            let loc = if self.localized {
+                tr!("已定位", "localized")
+            } else {
+                tr!(
+                    "未定位（只顯示靜態地圖）",
+                    "not localized (static map only)"
+                )
+            };
+            let (n, tool) = (self.waypoints.len(), self.tool.label());
+            let hud = tr!(
+                format!("模式：{mode} | 定位：{loc} | AMCL：{amcl} | 巡航點：{n} | 工具：{tool}"),
+                format!(
+                    "Mode: {mode} | Pose: {loc} | AMCL: {amcl} | Waypoints: {n} | Tool: {tool}"
+                )
             );
             let waypoints = self.waypoints_in_fixed();
             let picked = {
@@ -1077,19 +1235,31 @@ fn timestamp_for_file() -> String {
 /// Turn what the user typed into the `map_url` map_saver expects: an absolute
 /// path on the robot without extension (map_saver adds `.yaml` and `.pgm`).
 /// A folder (ending in `/`) gets a `map_<timestamp>` file name.
-pub fn resolve_map_path(input: &str, stamp: &str) -> Result<String, String> {
+pub fn resolve_map_path(input: &str, stamp: &str) -> Result<String, Text> {
     let p = input.trim();
     if p.is_empty() {
-        return Err("請輸入機器人上的儲存路徑，例如 /home/ros2bot/".into());
+        return Err(txt!(
+            "請輸入機器人上的儲存路徑，例如 /home/ros2bot/",
+            "Enter a path on the robot, e.g. /home/ros2bot/"
+        ));
     }
     if p.starts_with('~') {
-        return Err("map_saver 不會展開 ~，請輸入完整路徑，例如 /home/ros2bot/".into());
+        return Err(txt!(
+            "map_saver 不會展開 ~，請輸入完整路徑，例如 /home/ros2bot/",
+            "map_saver does not expand ~; enter a full path, e.g. /home/ros2bot/"
+        ));
     }
     if !p.starts_with('/') {
-        return Err("請輸入以 / 開頭的完整路徑（機器人上的 Linux 路徑）".into());
+        return Err(txt!(
+            "請輸入以 / 開頭的完整路徑（機器人上的 Linux 路徑）",
+            "Enter a full path starting with / (a Linux path on the robot)"
+        ));
     }
     if p.contains('\\') {
-        return Err("路徑請用 /，這是機器人（Linux）上的路徑".into());
+        return Err(txt!(
+            "路徑請用 /，這是機器人（Linux）上的路徑",
+            "Use / in the path: it is a Linux path on the robot"
+        ));
     }
     if p.ends_with('/') {
         return Ok(format!("{p}map_{stamp}"));

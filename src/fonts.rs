@@ -11,9 +11,12 @@ const CANDIDATES: &[&str] = &[
     "/System/Library/Fonts/PingFang.ttc",
 ];
 
-pub fn install(ctx: &egui::Context) {
+/// Returns whether a Chinese font was found.
+pub fn install(ctx: &egui::Context) -> bool {
     let mut fonts = FontDefinitions::default();
-    if let Some(bytes) = CANDIDATES.iter().find_map(|p| std::fs::read(p).ok()) {
+    let found = CANDIDATES.iter().find_map(|p| std::fs::read(p).ok());
+    let has_cjk = found.is_some();
+    if let Some(bytes) = found {
         fonts
             .font_data
             .insert("cjk".into(), Arc::new(FontData::from_owned(bytes)));
@@ -24,4 +27,5 @@ pub fn install(ctx: &egui::Context) {
         log::warn!("no CJK font found; Chinese text will not render");
     }
     ctx.set_fonts(fonts);
+    has_cjk
 }
