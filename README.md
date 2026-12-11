@@ -82,9 +82,10 @@ Fixed Frame 可在左下角切換；找不到 TF 的圖層會在畫面上顯示�
 
 ## 已知限制（請先讀）
 
-- **只在本機用模擬機器人測過**，還沒有接實體機器人驗證。
+- **還沒有接實體機器人驗證。** 已測過：本機模擬機器人，以及 WSL 裡真正的 ROS 2 Humble（Fast DDS 和 Cyclone DDS 都測過，跨主機）上的假 Nav2 action server。
 - **沒有 unicast peer 設定**：RustDDS 只支援 multicast 探索。如果機器人網路擋 multicast（某些 Wi-Fi AP、VPN），會連不上；舊版 CycloneDDS 的固定 Peer IP 功能目前無法提供。
-- **Cyclone DDS 機器人的 action**：ros2-client 對 Cyclone 的 service 對應方式標示為「可能只在同一台主機上可用」。地圖、TF、遙控都不受影響；若 Nav2 action 沒有回應，畫面會在 5 秒後提示。
+- **「機器人 RMW」必須選對**：RMW 選錯時，地圖、TF、遙控照常運作，但 Nav2 action 不會有回應，畫面會在 5 秒後提示檢查這個設定。
+- **Humble 機器人上 `ros2 node list` 看不到 viewer**：ros2-client 在編譯時決定 ROS 圖譜資訊的格式，目前用 Iron 以後的格式，Humble 的 RMW 解析不了，機器人端 log 會出現 `sequence size exceeds remaining buffer`（Fast DDS）或 `invalid data size`（Cyclone）。只影響節點列表，不影響 topic、action 和遙控。
 - **Nav2 版本**：支援 Humble 和 Iron/Jazzy 的 goal 格式；Kilted 以後未驗證。
 - 沒有 3D 顯示（只有 2D 俯視圖）。
 
@@ -97,6 +98,12 @@ cargo test
 ```
 
 包含單元測試和端對端測試：`tests/loopback.rs` 透過真正的 DDS（本機）連到 `tests/common/mock.rs` 的模擬機器人，驗證地圖、TF、三種 action、取消、deadman、initial pose。
+
+接上機器人（或 WSL 裡的 ROS 2）時，可以用 probe 檢查 topic、action、取消和遙控是否都通。對方需要發布 `std_msgs/String` 的 `/probe_heartbeat`（用來分辨「網路不通」和「action 不通」）：
+
+```powershell
+cargo run --example probe_nav2 -- <domain_id> <fastdds|cyclone> [humble|jazzy] [網卡IP]
+```
 
 想不接機器人試用介面：
 
