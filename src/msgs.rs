@@ -301,6 +301,27 @@ impl ros2_client::Message for NavigateToPoseGoal {}
 impl ros2_client::Message for NavigateThroughPosesGoal {}
 impl ros2_client::Message for FollowWaypointsGoal {}
 
+// ── nav2_msgs/srv/SaveMap ───────────────────────────────────────────────────
+
+/// Request for Nav2's map_saver (`/map_saver/save_map`). The map is written
+/// on the robot: `<map_url>.yaml` and `<map_url>.<image_format>`.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SaveMapRequest {
+    pub map_topic: String,
+    pub map_url: String,
+    pub image_format: String,
+    pub map_mode: String,
+    pub free_thresh: f32,
+    pub occupied_thresh: f32,
+}
+impl ros2_client::Message for SaveMapRequest {}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SaveMapResponse {
+    pub result: bool,
+}
+impl ros2_client::Message for SaveMapResponse {}
+
 #[cfg(test)]
 mod tests {
     use super::*;

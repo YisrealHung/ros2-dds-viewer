@@ -21,6 +21,17 @@ pub enum Tool {
     AddWaypoint,
 }
 
+impl Tool {
+    pub fn label(self) -> &'static str {
+        match self {
+            Tool::None => "無（左鍵拖曳可平移）",
+            Tool::InitialPose => "2D Pose Estimate",
+            Tool::Goal => "Nav2 Goal",
+            Tool::AddWaypoint => "新增巡航點",
+        }
+    }
+}
+
 pub struct MapTexture {
     pub frame_id: String,
     pub resolution: f32,

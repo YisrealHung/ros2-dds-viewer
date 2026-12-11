@@ -15,3 +15,6 @@ dist/
 .idea/
 .DS_Store
 Thumbs.db
+
+# Raw screenshots (may show unrelated desktop content); docs/images/ holds the ones used
+/album/

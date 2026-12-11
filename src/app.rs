@@ -21,6 +21,8 @@ pub enum AppMode {
 
 const TELEOP_PERIOD: Duration = Duration::from_millis(100);
 const MAX_LOG: usize = 500;
+/// Default folder for maps saved on the robot.
+const DEFAULT_SAVE_DIR: &str = "/home/ros2bot/";
 
 struct LogLine {
     time: String,
@@ -90,6 +92,9 @@ pub struct ViewerApp {
     amcl: Option<Pose2>,
 
     teleop: Teleop,
+    /// Where map_saver writes on the robot (edited in SLAM mode).
+    save_path: String,
+    saving: bool,
     firewall_ok: bool,
     firewall_rx: Option<Receiver<Result<(), String>>>,
 }
@@ -126,6 +131,8 @@ impl ViewerApp {
                 active: (0.0, 0.0),
                 last_sent: None,
             },
+            save_path: DEFAULT_SAVE_DIR.into(),
+            saving: false,
             firewall_ok: firewall::rule_exists(),
             firewall_rx: None,
         };
@@ -205,6 +212,7 @@ impl ViewerApp {
             self.stop_teleop();
             self.dds = None; // Drop joins the worker (it stops the robot first)
             self.connected = false;
+            self.saving = false;
         }
     }
 
@@ -281,6 +289,25 @@ impl ViewerApp {
                     self.log(LogLevel::Error, format!("{}：{why}", kind.label()));
                 }
                 Event::GoalStatus(kind, status) => self.on_goal_status(kind, status),
+                Event::MapSaved(result) => {
+                    self.saving = false;
+                    match result {
+                        Ok(path) => {
+                            self.set_badge(
+                                "💾 地圖已儲存到機器人",
+                                Color32::from_rgb(120, 230, 160),
+                            );
+                            self.log(
+                                LogLevel::Success,
+                                format!("💾 地圖已儲存到機器人：{path}.yaml、{path}.pgm"),
+                            );
+                        }
+                        Err(why) => {
+                            self.set_badge("⚠️ 儲存地圖失敗", Color32::from_rgb(255, 120, 120));
+                            self.log(LogLevel::Error, format!("儲存地圖失敗：{why}"));
+                        }
+                    }
+                }
             }
         }
     }
@@ -766,7 +793,37 @@ impl ViewerApp {
         ui.small(
             "方向鍵 ↑↓←→ 移動（可同時前進+轉彎），放開即停；空白鍵煞車。視窗失去焦點會自動煞車。",
         );
+        self.save_map_ui(ui);
         want
+    }
+
+    fn save_map_ui(&mut self, ui: &mut egui::Ui) {
+        ui.separator();
+        ui.heading("💾 儲存地圖");
+        ui.label("儲存位置（機器人上的路徑）");
+        ui.add(
+            egui::TextEdit::singleline(&mut self.save_path)
+                .hint_text(DEFAULT_SAVE_DIR)
+                .desired_width(f32::INFINITY),
+        );
+        ui.small("以 / 結尾時自動命名為 map_日期_時間；會產生 .yaml 與 .pgm 兩個檔案。");
+        let label = if self.saving {
+            "⏳ 儲存中…"
+        } else {
+            "💾 儲存地圖"
+        };
+        if ui
+            .add_enabled(self.connected && !self.saving, egui::Button::new(label))
+            .clicked()
+        {
+            match resolve_map_path(&self.save_path, &timestamp_for_file()) {
+                Ok(path) => {
+                    self.send(Command::SaveMap(path));
+                    self.saving = true;
+                }
+                Err(why) => self.log(LogLevel::Error, format!("儲存地圖：{why}")),
+            }
+        }
     }
 
     fn log_ui(&mut self, ui: &mut egui::Ui) {
@@ -893,7 +950,7 @@ impl eframe::App for ViewerApp {
                 .map(|p| format!("({:.2}, {:.2}, {:.0}°)", p.x, p.y, p.yaw.to_degrees()))
                 .unwrap_or_else(|| "—".into());
             let hud = format!(
-                "模式：{} | 定位：{} | AMCL：{} | 巡航點：{} | 工具：{:?}",
+                "模式：{} | 定位：{} | AMCL：{} | 巡航點：{} | 工具：{}",
                 if self.mode == AppMode::Mapping {
                     "SLAM 建圖"
                 } else {
@@ -906,7 +963,7 @@ impl eframe::App for ViewerApp {
                 },
                 amcl,
                 self.waypoints.len(),
-                self.tool
+                self.tool.label()
             );
             let waypoints = self.waypoints_in_fixed();
             let picked = {
@@ -940,7 +997,8 @@ impl eframe::App for ViewerApp {
 }
 
 /// Local wall-clock time as HH:MM:SS without pulling in a date crate.
-fn chrono_like_now() -> String {
+/// Local wall-clock time: (year, month, day, hour, minute, second).
+fn local_time() -> (u16, u16, u16, u16, u16, u16) {
     #[cfg(windows)]
     {
         #[repr(C)]
@@ -969,19 +1027,122 @@ fn chrono_like_now() -> String {
         };
         // SAFETY: GetLocalTime only writes into the provided struct.
         unsafe { GetLocalTime(&mut st) };
-        format!("{:02}:{:02}:{:02}", st.hour, st.minute, st.second)
+        (st.year, st.month, st.day, st.hour, st.minute, st.second)
     }
     #[cfg(not(windows))]
     {
+        // UTC; only used for log stamps and file names off Windows.
         let s = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .map(|d| d.as_secs())
             .unwrap_or(0);
-        format!(
-            "{:02}:{:02}:{:02} UTC",
-            (s / 3600) % 24,
-            (s / 60) % 60,
-            s % 60
+        let days = s / 86_400;
+        let (y, m, d) = civil_from_days(days as i64);
+        (
+            y as u16,
+            m as u16,
+            d as u16,
+            ((s / 3600) % 24) as u16,
+            ((s / 60) % 60) as u16,
+            (s % 60) as u16,
         )
+    }
+}
+
+#[cfg(not(windows))]
+fn civil_from_days(z: i64) -> (i64, i64, i64) {
+    // Howard Hinnant's algorithm.
+    let z = z + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = z - era * 146_097;
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = doy - (153 * mp + 2) / 5 + 1;
+    let m = if mp < 10 { mp + 3 } else { mp - 9 };
+    (yoe + era * 400 + i64::from(m <= 2), m, d)
+}
+
+fn chrono_like_now() -> String {
+    let (_, _, _, h, m, s) = local_time();
+    format!("{h:02}:{m:02}:{s:02}")
+}
+
+/// `20261211_153045`, for default map file names.
+fn timestamp_for_file() -> String {
+    let (y, mo, d, h, mi, s) = local_time();
+    format!("{y:04}{mo:02}{d:02}_{h:02}{mi:02}{s:02}")
+}
+
+/// Turn what the user typed into the `map_url` map_saver expects: an absolute
+/// path on the robot without extension (map_saver adds `.yaml` and `.pgm`).
+/// A folder (ending in `/`) gets a `map_<timestamp>` file name.
+pub fn resolve_map_path(input: &str, stamp: &str) -> Result<String, String> {
+    let p = input.trim();
+    if p.is_empty() {
+        return Err("請輸入機器人上的儲存路徑，例如 /home/ros2bot/".into());
+    }
+    if p.starts_with('~') {
+        return Err("map_saver 不會展開 ~，請輸入完整路徑，例如 /home/ros2bot/".into());
+    }
+    if !p.starts_with('/') {
+        return Err("請輸入以 / 開頭的完整路徑（機器人上的 Linux 路徑）".into());
+    }
+    if p.contains('\\') {
+        return Err("路徑請用 /，這是機器人（Linux）上的路徑".into());
+    }
+    if p.ends_with('/') {
+        return Ok(format!("{p}map_{stamp}"));
+    }
+    let lower = p.to_ascii_lowercase();
+    for ext in [".yaml", ".yml", ".pgm", ".png"] {
+        if lower.ends_with(ext) {
+            return Ok(p[..p.len() - ext.len()].to_owned());
+        }
+    }
+    Ok(p.to_owned())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::resolve_map_path as r;
+
+    #[test]
+    fn folder_gets_timestamped_name() {
+        assert_eq!(
+            r("/home/ros2bot/", "20261211_153045").unwrap(),
+            "/home/ros2bot/map_20261211_153045"
+        );
+        assert_eq!(
+            r("  /home/ros2bot/maps/ ", "x").unwrap(),
+            "/home/ros2bot/maps/map_x"
+        );
+    }
+
+    #[test]
+    fn file_name_kept_and_extension_stripped() {
+        assert_eq!(r("/home/ros2bot/lab", "x").unwrap(), "/home/ros2bot/lab");
+        assert_eq!(
+            r("/home/ros2bot/lab.yaml", "x").unwrap(),
+            "/home/ros2bot/lab"
+        );
+        assert_eq!(
+            r("/home/ros2bot/lab.PGM", "x").unwrap(),
+            "/home/ros2bot/lab"
+        );
+    }
+
+    #[test]
+    fn rejects_unusable_paths() {
+        for bad in [
+            "",
+            "   ",
+            "~/maps/",
+            "maps/lab",
+            "C:\\maps\\lab",
+            "/home\\x",
+        ] {
+            assert!(r(bad, "x").is_err(), "{bad:?} should be rejected");
+        }
     }
 }

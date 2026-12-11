@@ -27,10 +27,11 @@ use crossbeam_channel::{Receiver, Sender};
 use mio::{Events, Interest, Poll, Token, Waker};
 use ros2_client::{
     ActionTypeName, Context, MessageTypeName, Name, Node, NodeName, NodeOptions, Publisher,
-    QosProfile, RmwRequestId, ServiceMapping, Subscription,
+    QosProfile, RmwRequestId, ServiceMapping, ServiceTypeName, Subscription,
     action::{ActionClient, ActionClientQosPolicies},
     action_msgs::{GoalId, GoalStatusEnum},
     qos::{Durability, History},
+    service::Client,
 };
 use serde::de::DeserializeOwned;
 
@@ -96,7 +97,12 @@ pub enum Command {
     InitialPose(Pose2),
     Goal(ActionKind, Vec<Pose2>),
     CancelAll,
-    CmdVel { linear: f64, angular: f64 },
+    CmdVel {
+        linear: f64,
+        angular: f64,
+    },
+    /// Ask Nav2 map_saver on the robot to write `<path>.yaml` + `.pgm`.
+    SaveMap(String),
     Shutdown,
 }
 
@@ -151,6 +157,8 @@ pub enum Event {
     GoalAccepted(ActionKind),
     GoalRejected(ActionKind, String),
     GoalStatus(ActionKind, GoalStatusEnum),
+    /// Ok(path on the robot, without extension) or Err(reason).
+    MapSaved(Result<String, String>),
 }
 
 pub struct DdsHandle {
@@ -256,6 +264,8 @@ const WAKE: Token = Token(usize::MAX);
 /// Stop the robot if no teleop command arrives within this time.
 const DEADMAN: Duration = Duration::from_millis(400);
 const GOAL_RESPONSE_TIMEOUT: Duration = Duration::from_secs(5);
+/// map_saver waits up to 5 s for /map (Nav2 default), then writes the files.
+const SAVE_MAP_TIMEOUT: Duration = Duration::from_secs(15);
 
 #[derive(Clone)]
 struct Notifier {
@@ -393,6 +403,8 @@ struct Worker {
     nav_client: NavClient,
     follow_client: FollowClient,
     through_client: ThroughClient,
+    map_saver: Client<SaveMapRequest, SaveMapResponse>,
+    pending_save: Option<(RmwRequestId, String, Instant)>,
 
     initialpose: Publisher<PoseWithCovarianceStamped>,
     cmd_vel: CmdVelPub,
@@ -507,6 +519,16 @@ impl Worker {
             )?)
         };
 
+        let map_saver = n
+            .create_client::<SaveMapRequest, SaveMapResponse>(
+                cfg.rmw.mapping(),
+                &name("/map_saver/save_map")?,
+                &ServiceTypeName::new("nav2_msgs", "SaveMap"),
+                qos_reliable(10),
+                qos_reliable(10),
+            )
+            .context("建立 /map_saver/save_map client")?;
+
         let worker = Worker {
             scan: subscribe(n, "/scan", "sensor_msgs", "LaserScan", qos_best_effort(5))?,
             map_updates: subscribe(
@@ -538,6 +560,8 @@ impl Worker {
             nav_client,
             follow_client,
             through_client,
+            map_saver,
+            pending_save: None,
             cmd_vel,
             notify: notify.clone(),
             tf,
@@ -588,6 +612,7 @@ impl Worker {
         for (_, s) in &mut self.paths {
             add(s);
         }
+        add(&mut self.map_saver);
     }
 
     fn run(&mut self, mut poll: Poll, rx: Receiver<Command>) {
@@ -596,7 +621,7 @@ impl Worker {
         loop {
             // Action client readers cannot be registered with mio, so keep a
             // short tick while a goal is pending and a slow one otherwise.
-            let tick = if self.active_goal.is_some() || self.moving {
+            let tick = if self.active_goal.is_some() || self.moving || self.pending_save.is_some() {
                 Duration::from_millis(20)
             } else {
                 Duration::from_millis(100)
@@ -618,6 +643,7 @@ impl Worker {
             }
             self.drain_topics();
             self.poll_actions();
+            self.poll_save_map();
             self.deadman();
         }
         self.node.stop_spinner();
@@ -673,6 +699,7 @@ impl Worker {
                 self.last_cmd_vel = Some(Instant::now());
                 self.moving = linear != 0.0 || angular != 0.0;
             }
+            Command::SaveMap(path) => self.save_map(path),
             Command::Shutdown => {}
         }
     }
@@ -875,6 +902,72 @@ impl Worker {
     }
 
     // ── Topics ──────────────────────────────────────────────────────────────
+
+    // ── Map saving ──────────────────────────────────────────────────────────
+
+    fn save_map(&mut self, path: String) {
+        if self.pending_save.is_some() {
+            self.notify
+                .log(LogLevel::Warn, "上一個儲存地圖的請求還在等待回應");
+            return;
+        }
+        let req = SaveMapRequest {
+            map_topic: "map".into(),
+            map_url: path.clone(),
+            image_format: "pgm".into(),
+            map_mode: "trinary".into(),
+            free_thresh: 0.25,
+            occupied_thresh: 0.65,
+        };
+        match self.map_saver.send_request(req) {
+            Ok(req_id) => {
+                self.notify.log(
+                    LogLevel::Info,
+                    format!("💾 已請機器人儲存地圖：{path}.yaml / .pgm，等待回應…"),
+                );
+                self.pending_save = Some((req_id, path, Instant::now()));
+            }
+            Err(e) => self
+                .notify
+                .send(Event::MapSaved(Err(format!("發送失敗：{e:?}")))),
+        }
+    }
+
+    fn poll_save_map(&mut self) {
+        loop {
+            match self.map_saver.receive_response() {
+                Ok(Some((req_id, resp))) => {
+                    let Some((pending_id, path, _)) = &self.pending_save else {
+                        continue;
+                    };
+                    if req_id != *pending_id {
+                        continue; // a stale reply, or one for another client
+                    }
+                    let result = if resp.result {
+                        Ok(path.clone())
+                    } else {
+                        Err("機器人的 map_saver 回報失敗：請確認資料夾存在、有寫入權限，且 /map 有資料".into())
+                    };
+                    self.pending_save = None;
+                    self.notify.send(Event::MapSaved(result));
+                }
+                Ok(None) => break,
+                Err(e) => {
+                    log::warn!("map_saver response: {e:?}");
+                    break;
+                }
+            }
+        }
+        if let Some((_, _, sent)) = &self.pending_save
+            && sent.elapsed() > SAVE_MAP_TIMEOUT
+        {
+            self.pending_save = None;
+            self.notify.send(Event::MapSaved(Err(format!(
+                "{} 秒內沒有回應：請確認機器人上有執行 map_saver_server（Nav2 的 SLAM 模式會自動啟動），以及「機器人 RMW」設定正確",
+                SAVE_MAP_TIMEOUT.as_secs()
+            ))));
+        }
+    }
 
     fn first_seen(&mut self, topic: &'static str) {
         if self.seen.insert(topic) {

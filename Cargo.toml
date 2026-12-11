@@ -2,6 +2,7 @@
 name = "ros2-dds-viewer"
 version = "5.0.0"
 edition = "2024"
+rust-version = "1.88"
 description = "Standalone Windows ROS 2 map viewer and Nav2 controller (no ROS install needed)"
 license = "GPL-3.0-only"
 

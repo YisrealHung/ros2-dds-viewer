@@ -1,0 +1,126 @@
+[
+  {
+    "src": "docs/images/src/nav_06_navigating.png", "out": "docs/images/overview.png",
+    "items": [
+      { "t": "box", "r": [6, 80, 441, 36], "b": "A" },
+      { "t": "box", "r": [4, 127, 443, 207], "b": "B" },
+      { "t": "box", "r": [4, 340, 443, 182], "b": "C" },
+      { "t": "box", "r": [4, 530, 443, 240], "b": "D" },
+      { "t": "box", "r": [458, 37, 640, 32], "b": "E", "bxy": [560, 88] },
+      { "t": "box", "r": [486, 104, 608, 722], "b": "F", "bp": "in" },
+      { "t": "box", "r": [1104, 32, 296, 825], "b": "G", "bp": "l" },
+      { "t": "box", "r": [458, 834, 418, 22], "b": "H" }
+    ]
+  },
+  {
+    "src": "docs/images/src/nav_02_connected.png", "out": "docs/images/connect.png",
+    "items": [
+      { "t": "box", "r": [5, 152, 440, 24], "b": "A" },
+      { "t": "box", "r": [5, 178, 155, 24], "b": "B" },
+      { "t": "box", "r": [5, 204, 282, 24], "b": "C" },
+      { "t": "box", "r": [5, 230, 265, 24], "b": "D" },
+      { "t": "box", "r": [5, 256, 265, 24], "b": "E" },
+      { "t": "box", "r": [5, 282, 320, 24], "b": "F" },
+      { "t": "box", "r": [5, 306, 165, 24], "b": "G" },
+      { "t": "box", "r": [1106, 88, 292, 170], "b": "H", "bp": "l" },
+      { "t": "box", "r": [6, 80, 441, 36], "b": "I" },
+      { "t": "box", "r": [6, 516, 240, 22], "b": "J" },
+      { "t": "box", "r": [578, 51, 172, 18], "b": "K", "bp": "b" }
+    ]
+  },
+  {
+    "src": "docs/images/src/nav_03_initial_pose.png", "out": "docs/images/initial_pose.png",
+    "items": [
+      { "t": "box", "r": [9, 366, 216, 23], "b": "A" },
+      { "t": "box", "r": [624, 503, 112, 38], "b": "B", "bp": "t" },
+      { "t": "note", "p": [470, 740], "text": "在機器人位置按住左鍵 → 往車頭方向拖曳 → 放開", "to": [640, 545] },
+      { "t": "box", "r": [956, 51, 130, 18], "b": "C", "bp": "b" }
+    ]
+  },
+  {
+    "src": "docs/images/src/nav_04_localized.png", "out": "docs/images/localized.png",
+    "items": [
+      { "t": "box", "r": [6, 80, 441, 36], "b": "A" },
+      { "t": "box", "r": [9, 390, 216, 48], "b": "B" },
+      { "t": "box", "r": [668, 51, 182, 18], "b": "C", "bp": "b" },
+      { "t": "box", "r": [1106, 257, 292, 66], "b": "D", "bp": "l" },
+      { "t": "note", "p": [470, 760], "text": "機器人：座標軸 + footprint", "to": [628, 545] },
+      { "t": "note", "p": [470, 120], "text": "Local Costmap：越紅越靠近障礙物", "to": [575, 420] },
+      { "t": "note", "p": [880, 770], "text": "LiDAR /scan（黃點）", "to": [1003, 560] }
+    ]
+  },
+  {
+    "src": "docs/images/src/nav_05_goal.png", "out": "docs/images/goal.png",
+    "items": [
+      { "t": "box", "r": [9, 390, 216, 23], "b": "A" },
+      { "t": "box", "r": [922, 418, 42, 106], "b": "B" },
+      { "t": "note", "p": [640, 770], "text": "在目標位置按住左鍵 → 拖曳出抵達時的方向 → 放開", "to": [940, 528] },
+      { "t": "box", "r": [944, 51, 104, 18], "b": "C", "bp": "b" }
+    ]
+  },
+  {
+    "src": "docs/images/src/nav_06_navigating.png", "out": "docs/images/navigating.png",
+    "items": [
+      { "t": "box", "r": [6, 80, 441, 36], "b": "A" },
+      { "t": "box", "r": [9, 414, 158, 23], "b": "B" },
+      { "t": "box", "r": [1106, 325, 292, 116], "b": "C", "bp": "l" },
+      { "t": "note", "p": [800, 770], "text": "Nav2 規劃路徑（綠線）", "to": [850, 530] }
+    ]
+  },
+  {
+    "src": "docs/images/src/nav_07_waypoints.png", "out": "docs/images/waypoints.png",
+    "items": [
+      { "t": "box", "r": [6, 448, 252, 72], "b": "A" },
+      { "t": "box", "r": [9, 524, 174, 24], "b": "B" },
+      { "t": "box", "r": [9, 549, 309, 23], "b": "C" },
+      { "t": "box", "r": [618, 328, 240, 312], "b": "D", "bp": "t" },
+      { "t": "note", "p": [470, 770], "text": "每個點：按住 → 拖曳方向 → 放開，依 W1 → W2 → W3 順序加入", "to": [640, 640] },
+      { "t": "box", "r": [866, 51, 176, 18], "b": "E", "bp": "b" }
+    ]
+  },
+  {
+    "src": "docs/images/src/nav_08_through_poses.png", "out": "docs/images/through_poses.png",
+    "items": [
+      { "t": "box", "r": [6, 80, 441, 36], "b": "A" },
+      { "t": "box", "r": [9, 549, 250, 23], "b": "B" },
+      { "t": "box", "r": [9, 414, 158, 23], "b": "C" },
+      { "t": "box", "r": [1106, 765, 292, 90], "b": "D", "bp": "l" },
+      { "t": "note", "p": [800, 770], "text": "路徑依序經過 W1 → W2 → W3", "to": [800, 640] }
+    ]
+  },
+  {
+    "src": "docs/images/src/slam_01_start.png", "out": "docs/images/slam_start.png",
+    "items": [
+      { "t": "box", "r": [222, 283, 100, 24], "b": "A" },
+      { "t": "box", "r": [6, 80, 441, 36], "b": "B" },
+      { "t": "box", "r": [4, 340, 402, 204], "b": "C" },
+      { "t": "box", "r": [4, 550, 443, 110], "b": "D" },
+      { "t": "note", "p": [480, 800], "text": "剛連線時只有機器人周圍的一小塊地圖", "to": [610, 540] }
+    ]
+  },
+  {
+    "src": "docs/images/src/slam_02_driving.png", "out": "docs/images/slam_teleop.png",
+    "items": [
+      { "t": "box", "r": [5, 366, 225, 46], "b": "A" },
+      { "t": "box", "r": [5, 413, 275, 114], "b": "B" },
+      { "t": "box", "r": [5, 527, 405, 15], "b": "C" },
+      { "t": "note", "p": [880, 780], "text": "邊開邊建圖：地圖隨機器人移動擴大", "to": [1015, 520] }
+    ]
+  },
+  {
+    "src": "docs/images/src/slam_03_mapped.png", "out": "docs/images/slam_mapped.png",
+    "items": [
+      { "t": "note", "p": [480, 800], "text": "繞完一圈後的完整地圖" }
+    ]
+  },
+  {
+    "src": "docs/images/src/slam_04_saved.png", "out": "docs/images/save_map.png",
+    "items": [
+      { "t": "box", "r": [8, 596, 438, 22], "b": "A" },
+      { "t": "box", "r": [8, 634, 92, 22], "b": "B" },
+      { "t": "box", "r": [6, 80, 441, 36], "b": "C" },
+      { "t": "box", "r": [1186, 322, 292, 42], "b": "D", "bp": "l" },
+      { "t": "box", "r": [1186, 366, 292, 92], "b": "E", "bp": "l" }
+    ]
+  }
+]

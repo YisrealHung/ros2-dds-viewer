@@ -40,9 +40,13 @@ fn main() {
     println!("probe: domain {domain_id}, {rmw:?}, {nav2:?}, interface {interface:?}");
 
     // 1. Discovery + topic traffic.
-    let ctx = Context::from_domain_participant(build_participant(domain_id, interface).unwrap()).unwrap();
+    let ctx =
+        Context::from_domain_participant(build_participant(domain_id, interface).unwrap()).unwrap();
     let mut node = ctx
-        .new_node(NodeName::new("/", "probe").unwrap(), NodeOptions::new().enable_rosout(false))
+        .new_node(
+            NodeName::new("/", "probe").unwrap(),
+            NodeOptions::new().enable_rosout(false),
+        )
         .unwrap();
     let qos = QosProfile::publisher_default();
     let topic = node
@@ -52,30 +56,48 @@ fn main() {
             &qos,
         )
         .unwrap();
-    let hb = node.create_subscription::<StringMsg>(&topic, Some(qos)).unwrap();
+    let hb = node
+        .create_subscription::<StringMsg>(&topic, Some(qos))
+        .unwrap();
     let t0 = Instant::now();
     let mut got_hb = false;
     while t0.elapsed() < Duration::from_secs(20) {
         if let Ok(Some((m, _))) = hb.take() {
-            println!("[ok] topic: /probe_heartbeat = {:?} after {:.1}s", m.data, t0.elapsed().as_secs_f32());
+            println!(
+                "[ok] topic: /probe_heartbeat = {:?} after {:.1}s",
+                m.data,
+                t0.elapsed().as_secs_f32()
+            );
             got_hb = true;
             break;
         }
         std::thread::sleep(Duration::from_millis(50));
     }
     if !got_hb {
-        println!("[FAIL] no /probe_heartbeat in 20 s: discovery or network problem, not an action problem");
+        println!(
+            "[FAIL] no /probe_heartbeat in 20 s: discovery or network problem, not an action problem"
+        );
         std::process::exit(2);
     }
 
     // 2. Actions through the same worker the viewer uses.
     let (tx, rx) = crossbeam_channel::unbounded();
-    let cfg = ConnectConfig { domain_id, interface, rmw, nav2, twist_stamped: false };
+    let cfg = ConnectConfig {
+        domain_id,
+        interface,
+        rmw,
+        nav2,
+        twist_stamped: false,
+    };
     let dds = DdsHandle::connect(cfg, tx, egui::Context::default()).unwrap();
     std::thread::sleep(Duration::from_secs(3)); // let the action endpoints match
 
     let mut all_ok = true;
-    let pose = |x| Pose2 { x, y: 0.0, yaw: 0.0 };
+    let pose = |x| Pose2 {
+        x,
+        y: 0.0,
+        yaw: 0.0,
+    };
     for (kind, poses) in [
         (ActionKind::NavigateToPose, vec![pose(1.0)]),
         (ActionKind::FollowWaypoints, vec![pose(1.0), pose(2.0)]),
@@ -86,23 +108,40 @@ fn main() {
         while sent.elapsed() < Duration::from_secs(15) && result.is_none() {
             match rx.recv_timeout(Duration::from_millis(200)) {
                 Ok(Event::GoalAccepted(k)) if k == kind => {
-                    println!("  {kind:?}: accepted after {:.2}s", sent.elapsed().as_secs_f32())
+                    println!(
+                        "  {kind:?}: accepted after {:.2}s",
+                        sent.elapsed().as_secs_f32()
+                    )
                 }
                 Ok(Event::GoalRejected(k, why)) if k == kind => result = Some(Err(why)),
                 Ok(Event::GoalStatus(k, s)) if k == kind => {
                     println!("  {kind:?}: status {s:?}");
-                    if matches!(s, GoalStatusEnum::Succeeded | GoalStatusEnum::Aborted | GoalStatusEnum::Canceled) {
-                        result = Some(if s == GoalStatusEnum::Succeeded { Ok(()) } else { Err(format!("{s:?}")) });
+                    if matches!(
+                        s,
+                        GoalStatusEnum::Succeeded
+                            | GoalStatusEnum::Aborted
+                            | GoalStatusEnum::Canceled
+                    ) {
+                        result = Some(if s == GoalStatusEnum::Succeeded {
+                            Ok(())
+                        } else {
+                            Err(format!("{s:?}"))
+                        });
                     }
                 }
-                Ok(Event::Log(_, m)) if m.contains("goal") || m.contains("Goal") || m.contains("action") => {
+                Ok(Event::Log(_, m))
+                    if m.contains("goal") || m.contains("Goal") || m.contains("action") =>
+                {
                     println!("  log: {m}")
                 }
                 _ => {}
             }
         }
         match result {
-            Some(Ok(())) => println!("[ok] {kind:?} succeeded in {:.2}s", sent.elapsed().as_secs_f32()),
+            Some(Ok(())) => println!(
+                "[ok] {kind:?} succeeded in {:.2}s",
+                sent.elapsed().as_secs_f32()
+            ),
             Some(Err(e)) => {
                 all_ok = false;
                 println!("[FAIL] {kind:?}: {e}")
@@ -148,7 +187,10 @@ fn main() {
 
     // 4. Teleop topic (the remote logs what it receives).
     for _ in 0..3 {
-        dds.send(Command::CmdVel { linear: 0.05, angular: 0.0 });
+        dds.send(Command::CmdVel {
+            linear: 0.05,
+            angular: 0.0,
+        });
         std::thread::sleep(Duration::from_millis(100));
     }
     std::thread::sleep(Duration::from_millis(800)); // deadman sends 0

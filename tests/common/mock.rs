@@ -18,7 +18,7 @@ use std::time::{Duration, Instant};
 
 use ros2_client::{
     ActionTypeName, Context, MessageTypeName, Name, Node, NodeName, NodeOptions, Publisher,
-    QosProfile, ServiceMapping,
+    QosProfile, ServiceMapping, ServiceTypeName,
     action::{ActionServer, ActionServerQosPolicies, SendGoalResponse},
     action_msgs::{
         CancelGoalResponse, CancelGoalResponseEnum, GoalId, GoalInfo, GoalStatus, GoalStatusArray,
@@ -47,6 +47,8 @@ pub struct MockState {
     pub initial_poses: Vec<PoseWithCovarianceStamped>,
     pub follow_goals: Vec<usize>,
     pub cancel_requests: usize,
+    /// map_url of every /map_saver/save_map request.
+    pub saved_maps: Vec<String>,
     pub pose: (f64, f64, f64),
 }
 
@@ -243,6 +245,74 @@ fn server<G: ros2_client::Message + Clone + 'static>(
     }
 }
 
+/// Nav2-style inflated costmap of `map`: 100 on obstacles, fading to 0 over 0.5 m.
+fn inflate(map: &OccupancyGrid) -> OccupancyGrid {
+    let (w, h) = (map.info.width as i32, map.info.height as i32);
+    let r = 10i32;
+    let mut data = vec![0i8; map.data.len()];
+    for y in 0..h {
+        for x in 0..w {
+            let mut best = f64::MAX;
+            for dy in -r..=r {
+                for dx in -r..=r {
+                    let (nx, ny) = (x + dx, y + dy);
+                    if nx >= 0
+                        && ny >= 0
+                        && nx < w
+                        && ny < h
+                        && map.data[(ny * w + nx) as usize] >= 50
+                    {
+                        best = best.min(((dx * dx + dy * dy) as f64).sqrt());
+                    }
+                }
+            }
+            data[(y * w + x) as usize] = if best == 0.0 {
+                100
+            } else if best <= r as f64 {
+                (99.0 * (1.0 - best / (r as f64 + 1.0))) as i8
+            } else {
+                0
+            };
+        }
+    }
+    OccupancyGrid {
+        header: Header::now("map"),
+        info: map.info.clone(),
+        data,
+    }
+}
+
+/// 3 m x 3 m window of the global costmap around (x, y), in `odom`.
+fn local_window(global: &OccupancyGrid, x: f64, y: f64) -> OccupancyGrid {
+    let res = global.info.resolution as f64;
+    let n = (3.0 / res) as i32;
+    let (ox, oy) = (
+        ((x - 1.5) / res).round() * res,
+        ((y - 1.5) / res).round() * res,
+    );
+    let (gw, gh) = (global.info.width as i32, global.info.height as i32);
+    let (g0x, g0y) = (global.info.origin.position.x, global.info.origin.position.y);
+    let mut data = vec![0i8; (n * n) as usize];
+    for j in 0..n {
+        for i in 0..n {
+            let gx = ((ox + (i as f64 + 0.5) * res - g0x) / res).floor() as i32;
+            let gy = ((oy + (j as f64 + 0.5) * res - g0y) / res).floor() as i32;
+            if gx >= 0 && gy >= 0 && gx < gw && gy < gh {
+                data[(j * n + i) as usize] = global.data[(gy * gw + gx) as usize];
+            }
+        }
+    }
+    let mut info = global.info.clone();
+    info.width = n as u32;
+    info.height = n as u32;
+    info.origin = Pose::planar(ox, oy, 0.0);
+    OccupancyGrid {
+        header: Header::now("odom"),
+        info,
+        data,
+    }
+}
+
 fn demo_map() -> OccupancyGrid {
     let (w, h) = (240u32, 160u32);
     let mut data = vec![0i8; (w * h) as usize];
@@ -338,6 +408,22 @@ fn run(cfg: MockConfig, state: Arc<Mutex<MockState>>, stop: Arc<AtomicBool>) {
         "PolygonStamped",
         qos_reliable(1),
     );
+    let gcost_pub: Publisher<OccupancyGrid> = pub_(
+        n,
+        "/global_costmap",
+        "costmap",
+        "nav_msgs",
+        "OccupancyGrid",
+        qos_latched(1),
+    );
+    let lcost_pub: Publisher<OccupancyGrid> = pub_(
+        n,
+        "/local_costmap",
+        "costmap",
+        "nav_msgs",
+        "OccupancyGrid",
+        qos_reliable(1),
+    );
     let plan_pub: Publisher<Path> = pub_(n, "/", "plan", "nav_msgs", "Path", qos_reliable(1));
     let amcl_pub: Publisher<PoseWithCovarianceStamped> = pub_(
         n,
@@ -367,6 +453,17 @@ fn run(cfg: MockConfig, state: Arc<Mutex<MockState>>, stop: Arc<AtomicBool>) {
         .unwrap();
     let ip_sub = n
         .create_subscription::<PoseWithCovarianceStamped>(&ip_t, Some(ip_q))
+        .unwrap();
+
+    // Nav2 map_saver: succeeds unless the path contains "readonly".
+    let map_saver = n
+        .create_server::<SaveMapRequest, SaveMapResponse>(
+            cfg.mapping,
+            &Name::new("/map_saver", "save_map").unwrap(),
+            &ServiceTypeName::new("nav2_msgs", "SaveMap"),
+            qos_reliable(10),
+            qos_reliable(10),
+        )
         .unwrap();
 
     let mut nav: SimServer<NavigateToPoseGoal> =
@@ -399,7 +496,10 @@ fn run(cfg: MockConfig, state: Arc<Mutex<MockState>>, stop: Arc<AtomicBool>) {
     let _ = tf_static_pub.publish(TFMessage {
         transforms: vec![tf("base_link", "base_scan", 0.1, 0.0, 0.0)],
     });
-    let _ = map_pub.publish(demo_map());
+    let map = demo_map();
+    let global_cost = inflate(&map);
+    let _ = map_pub.publish(map);
+    let _ = gcost_pub.publish(global_cost.clone());
 
     let (mut x, mut y, mut yaw) = (0.0f64, 0.0f64, 0.0f64);
     let mut twist = Twist::default();
@@ -427,6 +527,11 @@ fn run(cfg: MockConfig, state: Arc<Mutex<MockState>>, stop: Arc<AtomicBool>) {
             y = p.pose.pose.position.y;
             yaw = p.pose.pose.orientation.yaw();
             state.lock().unwrap().initial_poses.push(p);
+        }
+        while let Ok(Some((req_id, req))) = map_saver.receive_request() {
+            let ok = !req.map_url.contains("readonly");
+            state.lock().unwrap().saved_maps.push(req.map_url);
+            let _ = map_saver.send_response(req_id, SaveMapResponse { result: ok });
         }
 
         let per = cfg.per_pose;
@@ -576,6 +681,7 @@ fn run(cfg: MockConfig, state: Arc<Mutex<MockState>>, stop: Arc<AtomicBool>) {
                     poses,
                 });
             }
+            let _ = lcost_pub.publish(local_window(&global_cost, x, y));
             let mut cov = [0.0; 36];
             cov[0] = 0.05;
             let _ = amcl_pub.publish(PoseWithCovarianceStamped {

@@ -267,3 +267,31 @@ fn initial_pose_is_sent_in_map_frame() {
         std::thread::sleep(Duration::from_millis(50));
     }
 }
+
+fn save_map(dds: &DdsHandle, rx: &Receiver<Event>, path: &str) -> Result<String, String> {
+    dds.send(Command::SaveMap(path.into()));
+    wait_for(rx, Duration::from_secs(20), "map saved", |e| match e {
+        Event::MapSaved(r) => Some(r.clone()),
+        _ => None,
+    })
+}
+
+#[test]
+fn save_map_calls_robot_map_saver() {
+    for (domain, rmw) in [(68, RobotRmw::FastDds), (69, RobotRmw::CycloneDds)] {
+        let (robot, dds, rx) = start(domain, rmw, Nav2Layout::Humble);
+        wait_ready(&rx, &dds);
+
+        assert_eq!(
+            save_map(&dds, &rx, "/home/ros2bot/lab"),
+            Ok("/home/ros2bot/lab".into()),
+            "{rmw:?}"
+        );
+        let err = save_map(&dds, &rx, "/readonly/lab").expect_err("robot reported failure");
+        assert!(err.contains("map_saver"), "{err}");
+        assert_eq!(
+            robot.state.lock().unwrap().saved_maps,
+            vec!["/home/ros2bot/lab".to_string(), "/readonly/lab".to_string()]
+        );
+    }
+}
