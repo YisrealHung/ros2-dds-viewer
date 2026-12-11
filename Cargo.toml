@@ -1,6 +1,6 @@
 [package]
 name = "ros2-dds-viewer"
-version = "5.0.0"
+version = "5.2.0"
 edition = "2024"
 rust-version = "1.88"
 description = "Standalone Windows ROS 2 map viewer and Nav2 controller (no ROS install needed)"
@@ -21,6 +21,9 @@ rustdds = "0.15.1"
 serde = { version = "1.0.230", features = ["derive"] }
 serde-big-array = "0.5.1"
 smol = "2.0.2"
+
+[build-dependencies]
+winresource = "0.1.34"
 
 [profile.release]
 lto = "thin"

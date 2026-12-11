@@ -319,6 +319,10 @@ docs/
 examples/
   mock_robot.rs      可以單獨執行的模擬機器人
   probe_nav2.rs      檢查跟真實 ROS 2 系統的相容性
+assets/
+  icon.ico、icon.png 程式圖示
+  draw_icon.ps1      產生圖示（加 -Options 可比較各種配色）
+build.rs             把圖示和版本資訊嵌進 exe
 ```
 
 ### 測試
